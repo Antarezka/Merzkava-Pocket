@@ -77,17 +77,38 @@ export function mountGame(host, { identity, storage = window.localStorage, base 
   function showMenu() {
     backStack = []; closeEngine(); canvas.classList.add("gm-hidden"); hud.classList.add("gm-hidden"); exitConfirm = null;
     const has = hasSave(id, storage); let saved = null; if (has && assets) { const r = loadState(id, assets.catalog, storage); if (r.ok) saved = r.state; }
-    const A = (n) => `${base}game-art/menu/${n}.webp`, leafCols = ["#bff5df", "#8de9c5", "#e4fff4", "#6fd8b4"];
-    const leaves = Array.from({ length: 16 }, (_, i) => h("i", { class: "gmm-bub", style: `left:${(i * 37 + 9) % 96}%;--sz:${5 + (i * 7) % 13}px;--sw:${(i % 2 ? 1 : -1) * (10 + (i * 5) % 22)}px;animation-duration:${11 + (i % 7) * 2.3}s;animation-delay:-${(i * 2.9) % 17}s;color:${leafCols[i % 4]}` }));
-    const sparks = [[300, 640], [452, 600], [150, 830], [520, 760], [250, 980], [470, 1040], [370, 560], [80, 700], [540, 900], [330, 1090]].map(([x, y], i) => h("i", { class: "gmm-spark", style: `left:${x}px;top:${y}px;animation-delay:-${(i * 0.7) % 4}s;transform:scale(${0.6 + (i % 3) * 0.3})` }));
+    const A = (n) => `${base}game-art/menu/${n}.webp`;
+    // The menu is the owner's paper frame (941x1672 design units): the animated wallpaper shows through its window and the five baked plates are the touch targets.
+    const items = [
+      { key: "new", y: 937, h: 106, fn: () => (saved ? confirmNew() : showCreator()) },
+      { key: "continue", y: 1050, h: 108, fn: () => saved && continueGame(saved), off: !saved },
+      { key: "archive", y: 1167, h: 108, fn: () => showArchive(saved) },
+      { key: "options", y: 1285, h: 108, fn: () => showOptions(showMenu) },
+      { key: "exit", y: 1402, h: 112, fn: askExit },
+    ];
+    const leafCols = ["#bff5df", "#8de9c5", "#e4fff4", "#6fd8b4"];
+    const bubbles = Array.from({ length: 14 }, (_, i) => h("i", { class: "gmm-bub", style: `left:${(i * 37 + 9) % 96}%;--sz:${8 + (i * 7) % 17}px;--sw:${(i % 2 ? 1 : -1) * (14 + (i * 5) % 30)}px;animation-duration:${12 + (i % 7) * 2.6}s;animation-delay:-${(i * 3.1) % 19}s;color:${leafCols[i % 4]}` }));
+    const sparks = [[330, 700], [560, 640], [160, 880], [600, 820], [260, 1060], [560, 1130], [430, 600], [90, 760], [640, 960], [380, 1180]].map(([x, y], i) => h("i", { class: "gmm-spark", style: `left:${x}px;top:${y}px;animation-delay:-${(i * 0.7) % 4}s;transform:scale(${0.8 + (i % 3) * 0.4})` }));
+    let sel = Math.max(0, items.findIndex((it) => !it.off));
     const startAudio = () => music.play("menu");
-    const B = (key, y, h0, fn, off) => h("button", { class: "gmm-b" + (off ? " off" : ""), type: "button", "aria-label": key, style: `top:${y}px;height:${h0}px;--i:${["new", "continue", "archive", "options", "exit"].indexOf(key)}`, disabled: !!off, onclick: () => { audio.tap(); startAudio(); fn(); } }, h("img", { src: A("b_" + key), alt: "", draggable: "false" }));
-    const box = h("div", { class: "gmm-box" }, ...sparks,
-      h("img", { class: "gmm-logo", src: A("logo"), alt: "MERZKAVA — The Pocket Archive", draggable: "false" }),
-      B("new", 527, 105, () => (saved ? confirmNew() : showCreator())), B("continue", 634, 103, () => saved && continueGame(saved), !saved), B("archive", 740, 104, () => showArchive(saved)), B("options", 847, 104, () => showOptions(showMenu)), B("exit", 953, 104, askExit),
-      h("div", { class: "gmm-foot" }, id.role.toUpperCase() + " · " + id.displayName));
-    const el = h("div", { class: "gmm" }, h("img", { class: "gmm-bg", src: A("bg"), alt: "", draggable: "false" }), h("div", { class: "gmm-caustics" }), ...leaves, box);
-    const fit = () => { const k = Math.min(el.clientWidth / 756, el.clientHeight / 1344) || 1; box.style.setProperty("--k", k.toFixed(4)); box.style.setProperty("--tx", (-Math.max(0, (el.clientWidth - 756 * k) / 2)).toFixed(1) + "px"); };
+    const btns = items.map((it, i) => h("button", { class: "gmm-b" + (it.off ? " off" : ""), type: "button", "aria-label": it.key, "aria-disabled": it.off ? "true" : "false", style: `top:${it.y}px;height:${it.h}px`, onclick: () => {
+      if (it.off) return;                                      // 1st touch moves the pointer, touching the pointed plate confirms (same rule as every other menu)
+      if (i !== sel) { sel = i; paint(); audio.tick?.(); return; }
+      audio.tap(); startAudio(); it.fn();
+    } }, h("i", { class: "gmm-ptr", "aria-hidden": "true" })));
+    const paint = () => btns.forEach((b, i) => { b.classList.toggle("sel", i === sel); b.setAttribute("aria-selected", i === sel ? "true" : "false"); });
+    const cap = h("div", { class: "gmm-cap" }, h("span", null, `${id.role.toUpperCase()} \u00b7 ${id.displayName}`));
+    const box = h("div", { class: "gmm-box" },
+      h("div", { class: "gmm-win" }, h("img", { class: "gmm-bg", src: A("bg"), alt: "", draggable: "false" }), h("div", { class: "gmm-caustics" }), ...bubbles, ...sparks),
+      h("img", { class: "gmm-frame", src: A("frame"), alt: "", draggable: "false" }),
+      h("img", { class: "gmm-logo", src: A("logo"), alt: "MERZKAVA \u2014 The Pocket Archive", draggable: "false" }),
+      ...btns, cap);
+    const el = h("div", { class: "gmm" }, box); paint();
+    const move = (d) => { let n = sel; do { n = (n + d + items.length) % items.length; } while (items[n].off && n !== sel); if (n !== sel) { sel = n; paint(); audio.tick?.(); } };
+    const onKey = (e) => { if (!el.isConnected) { document.removeEventListener("keydown", onKey); return; }
+      if (e.key === "ArrowDown" || e.key === "ArrowRight") move(1); else if (e.key === "ArrowUp" || e.key === "ArrowLeft") move(-1); else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); btns[sel].click(); } };
+    document.addEventListener("keydown", onKey);
+    const fit = () => { const k = Math.min(el.clientWidth / 941, el.clientHeight / 1672) || 1; box.style.setProperty("--k", k.toFixed(4)); };
     setScreen("menu", el); fit(); const ro = typeof ResizeObserver === "function" ? new ResizeObserver(fit) : null; ro?.observe(el); setTimeout(fit, 400);
   }
   // ARCHIVE: what this save has discovered (bestiary) and a few lifetime records
