@@ -86,8 +86,8 @@ export function mountGame(host, { identity, storage = window.localStorage, base 
       h("img", { class: "gmm-logo", src: A("logo"), alt: "MERZKAVA — The Pocket Archive", draggable: "false" }),
       B("new", 527, 105, () => (saved ? confirmNew() : showCreator())), B("continue", 634, 103, () => saved && continueGame(saved), !saved), B("archive", 740, 104, () => showArchive(saved)), B("options", 847, 104, () => showOptions(showMenu)), B("exit", 953, 104, askExit),
       h("div", { class: "gmm-foot" }, id.role.toUpperCase() + " · " + id.displayName));
-    const el = h("div", { class: "gmm" }, h("div", { class: "gmm-bg", style: `background-image:url(${A("bg")})` }), h("div", { class: "gmm-caustics" }), ...leaves, box);
-    const fit = () => { const k = Math.min(el.clientWidth / 756, el.clientHeight / 1344) || 1; box.style.setProperty("--k", k.toFixed(4)); box.style.setProperty("--tx", Math.max(0, (el.clientWidth - 756 * k) / 2).toFixed(1) + "px"); };
+    const el = h("div", { class: "gmm" }, h("img", { class: "gmm-bg", src: A("bg"), alt: "", draggable: "false" }), h("div", { class: "gmm-caustics" }), ...leaves, box);
+    const fit = () => { const k = Math.min(el.clientWidth / 756, el.clientHeight / 1344) || 1; box.style.setProperty("--k", k.toFixed(4)); box.style.setProperty("--tx", (-Math.max(0, (el.clientWidth - 756 * k) / 2)).toFixed(1) + "px"); };
     setScreen("menu", el); fit(); const ro = typeof ResizeObserver === "function" ? new ResizeObserver(fit) : null; ro?.observe(el); setTimeout(fit, 400);
   }
   // ARCHIVE: what this save has discovered (bestiary) and a few lifetime records
