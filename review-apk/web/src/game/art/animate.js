@@ -96,10 +96,12 @@ export function drawGrass(c, world, time, view) {
   c.restore();
 }
 
+import { drawWaterLayers } from "./water.js";
 // ------------------------------------------------------------------ water: flowing streaks, glints, ripple slots, lapping foam, lily pads
 export function drawWater(c, world, time, view) {
   const T = world.tile, cols = world.cols, rows = world.rows, W = new Set(world.waterTypes || [4, 5, 7]), tiles = world.tiles, at = (cc, r) => (cc < 0 || r < 0 || cc >= cols || r >= rows ? -1 : tiles[r * cols + cc]), isW = (cc, r) => W.has(at(cc, r));
   const c0 = Math.max(0, Math.floor(view.x0 / T) - 1), c1 = Math.min(cols - 1, Math.floor(view.x1 / T) + 1), r0 = Math.max(0, Math.floor(view.y0 / T) - 1), r1 = Math.min(rows - 1, Math.floor(view.y1 / T) + 1), fl = world.flow || [1, 0];
+  drawWaterLayers(c, world, time, view);   // bed + volume + caustics + rim (art/water.js), then the streaks / glints / ripples / foam below
   c.save(); c.lineCap = "round"; c.lineJoin = "round"; const tint = world.waterHi || "235,248,245";
   // 1. flowing streaks on a 128 x 52 lattice, positions advance along the flow
   for (let cy = Math.floor(view.y0 / 52) - 1; cy <= Math.floor(view.y1 / 52) + 1; cy++) for (let cx = Math.floor(view.x0 / 128) - 2; cx <= Math.floor(view.x1 / 128) + 2; cx++) for (let i = 0; i < 2; i++) {
@@ -108,8 +110,8 @@ export function drawWater(c, world, time, view) {
     const x = bx + d * fl[0] + (pond ? Math.sin(time * 0.6 + ph) * 8 : 0), y = by + d * fl[1] + Math.sin(time * 0.9 + ph) * 2;
     const a = isW(Math.floor((x - len / 2) / T), Math.floor(y / T)), b = isW(Math.floor((x + len / 2) / T), Math.floor(y / T)), m = isW(Math.floor(x / T), Math.floor(y / T)); if (!m) continue;
     const fade = (a ? 1 : 0.35) * (b ? 1 : 0.35) * (0.55 + 0.45 * Math.sin(time * 1.1 + ph)); if (x < view.x0 - 80 || x > view.x1 + 80 || y < view.y0 - 20 || y > view.y1 + 20) continue;
-    c.strokeStyle = `rgba(${tint},${0.1 * fade})`; c.lineWidth = 5; c.beginPath(); c.moveTo(x - len / 2, y); c.quadraticCurveTo(x, y + 3 * Math.sin(time * 1.2 + ph), x + len / 2, y); c.stroke();
-    c.strokeStyle = `rgba(${tint},${0.5 * fade})`; c.lineWidth = 1.5; c.stroke();
+    c.strokeStyle = `rgba(${tint},${0.06 * fade})`; c.lineWidth = 5; c.beginPath(); c.moveTo(x - len / 2, y); c.quadraticCurveTo(x, y + 3 * Math.sin(time * 1.2 + ph), x + len / 2, y); c.stroke();
+    c.strokeStyle = `rgba(${tint},${0.34 * fade})`; c.lineWidth = 1.5; c.stroke();
   }
   // 2. per water tile: twinkling glints + expanding ripple slots + shoreline foam
   for (let r = r0; r <= r1; r++) for (let cc = c0; cc <= c1; cc++) {

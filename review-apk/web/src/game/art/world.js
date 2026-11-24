@@ -2,6 +2,7 @@
 // Terrain ids: 0 grass,1 meadow,2 dirt,3 mud,4 water,5 shallows,6 bank,7 pond,8 yard,9 road,10 forest-edge
 import { createCanvas, mulberry32, fbm, hash2, parseHex, TAU, smoothstep } from "./paint.js";
 import { swayOf } from "./animate.js";
+import { bakeWater } from "./water.js";
 
 export const WORLD = { tile: 64, cols: 28, rows: 42 };
 export const T = { GRASS: 0, MEADOW: 1, DIRT: 2, MUD: 3, WATER: 4, SHALLOW: 5, BANK: 6, POND: 7, YARD: 8, ROAD: 9, FOREST: 10 };
@@ -161,7 +162,7 @@ export function buildHomeWorld(sprites, seed = 1337) {
   const grass = { [T.GRASS]: [lite(COL_DEFAULT[T.GRASS]), COLB_DEFAULT[T.GRASS], 3], [T.MEADOW]: [lite(COL_DEFAULT[T.MEADOW]), COLB_DEFAULT[T.MEADOW], 3], [T.FOREST]: [lite(COL_DEFAULT[T.FOREST]), COLB_DEFAULT[T.FOREST], 2], [T.BANK]: [lite(COL_DEFAULT[T.BANK]), COLB_DEFAULT[T.BANK], 1], [T.YARD]: [lite(COL_DEFAULT[T.YARD]), COLB_DEFAULT[T.YARD], 1] };
   const world = {
     areaId: "home", entries: { s: { c: 14, r: rows - 3 } }, noMobs: true, mood: "Home",
-    cols, rows, tile, width: W, height: H, ground, tiles, blocked, props, home: homeDef, claim: { c0: 3, r0: 15, c1: 24, r1: 36 }, exits, spawn: { c: 14, r: 23 }, fishSpots,
+    cols, rows, tile, width: W, height: H, ground, water: bakeWater(tiles, WORLD, { types: { water: T.WATER, shallow: T.SHALLOW, pond: T.POND }, seed: seed }), tiles, blocked, props, home: homeDef, claim: { c0: 3, r0: 15, c1: 24, r1: 36 }, exits, spawn: { c: 14, r: 23 }, fishSpots,
     terrainAt: (c, r) => tileType(c, r),
     lilies, grass, flow: [1, 0], waterTypes: [T.WATER, T.SHALLOW, T.POND], waterHi: "235,248,245",
     amb: { mode: "leaf", leaves: ["#e07a3a", "#c0392b", "#e8b23a", "#b5532f", "#d9a441"], count: 26, shadow: 1 },

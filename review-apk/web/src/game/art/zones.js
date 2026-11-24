@@ -1,6 +1,7 @@
 // Hunting-area builder: one 24 x 40 tile map per zone, themed by a biome (palette, trees, clutter, weather, mood).
 // No mobs live in the Home area; the Grinder only spawns in these maps.
 import { createCanvas, mulberry32, fbm, TAU } from "./paint.js";
+import { bakeWater } from "./water.js";
 import { T, rgb, bakeGround, heightFor, TREE_SHAPES_ALL, WEED_PLANTS, FLOWER_PLANTS, REED_PLANTS } from "./world.js";
 import { swayOf } from "./animate.js";
 import { BIOMES, BIOME_OF_ZONE } from "../data/biomes.js";
@@ -93,7 +94,7 @@ export function buildZoneWorld(areaId, sprites, o = {}) {
   if (/frozen|ashen|heaven/.test(bid)) for (const k in grass) grass[k][2] = 1;
   const ground = bakeGround(tiles, { dim: ZONE_DIM, col, colb, seed: zi });
   return {
-    areaId, zone, biome: bid, mood: B.mood, noMobs: !zone, cols, rows, tile, width: W, height: H, ground, tiles, blocked, props, home: null, claim: null, exits, entries, spawn: entries.s, fishSpots: [],
+    areaId, zone, biome: bid, mood: B.mood, noMobs: !zone, cols, rows, tile, width: W, height: H, ground, water: bakeWater(tiles, ZONE_DIM, { types: { water: T.WATER, shallow: T.SHALLOW, pond: T.POND }, seed: zi + 1, look: /sunken|marsh/.test(bid) ? "murk" : "clear" }), tiles, blocked, props, home: null, claim: null, exits, entries, spawn: entries.s, fishSpots: [],
     terrainAt: (c, r) => tt(c, r), lilies, grass, flow: [0.3, 1], waterTypes: [T.WATER, T.SHALLOW, T.POND], waterHi: /sunken|marsh/.test(bid) ? "190,255,240" : "235,248,245",
     amb: { ...B.amb, tone: B.tone || null }, roadC,
   };
