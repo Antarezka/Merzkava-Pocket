@@ -48,22 +48,22 @@ export const SKILLS = [
   S("reaper", "flash", "Twin Crane Flash", 9, null, "hit", "crane", "azure", { hits: 3, mult: 1.1, cd: 8, chant: 0.4, fx: "flurry", desc: "Three precise cuts that favour critical strikes." }),
   S("reaper", "step", "Cold Needle Step", 20, "flash", "hit", "needles", "ice", { mult: 4.2, cd: 11, chant: 0.5, fx: "dash", desc: "Slip through the gap and pierce the target." }),
   S("reaper", "moon", "Moonless Reaping", 60, "step", "aoe", "eclipse", "violet", { mult: 4.6, radius: 170, cd: 18, chant: 1.0, fx: "crescent", desc: "A silent sweep that reaps everything in reach." }),
-  ...ults("reaper", [["Dawn Verdict", "sun", "gold"], ["Ten Thousand Cranes", "crane", "white", "hit"], ["Silent Heaven Severance", "void", "violet"], ["Final Reap of Nine Hells", "skull", "azure"]]),
+  ...ults("reaper", [["Dawn Verdict", "sun", "ice"], ["Ten Thousand Cranes", "crane", "white", "hit"], ["Silent Heaven Severance", "void", "violet"], ["Final Reap of Nine Hells", "skull", "azure"]]),
   // ---- Monk
   S("monk", "sweep", "Iron Staff Sweep", 9, null, "aoe", "staff", "jade", { mult: 1.9, radius: 140, cd: 10, chant: 0.6, fx: "crescent", desc: "A grounded sweep that knocks the whole pack back." }),
   S("monk", "wall", "Diamond Palm Wall", 20, "sweep", "buff", "bell", "gold", { buff: { def: 0.8, dur: 12 }, cd: 30, desc: "Harden your body: +80% DEF for 12 seconds." }),
   S("monk", "dragon", "Rising Dragon Staff", 60, "wall", "hit", "dragon", "teal", { hits: 2, mult: 2.6, cd: 14, chant: 0.8, desc: "Two rising strikes that carry a dragon's weight." }),
-  ...ults("monk", [["Heavenly Bell Toll", "bell", "gold"], ["Nine-Ring Pilgrimage", "bagua", "jade"], ["Arhat's Golden Body", "taiji", "orange"], ["Final Strike of Enlightenment", "sun", "white"]]),
+  ...ults("monk", [["Heavenly Bell Toll", "bell", "teal"], ["Nine-Ring Pilgrimage", "bagua", "jade"], ["Arhat's Golden Body", "taiji", "orange"], ["Final Strike of Enlightenment", "sun", "white"]]),
   // ---- Ghostneedle
   S("ghostneedle", "stars", "Scatter Stars", 9, null, "aoe", "shuriken", "violet", { mult: 1.7, radius: 150, cd: 9, chant: 0.5, fx: "flurry", desc: "Throw a ring of stars that hits everything near you." }),
   S("ghostneedle", "rain", "Shadow Needle Rain", 20, "stars", "hit", "needles", "ink", { hits: 5, mult: 0.9, cd: 12, chant: 0.7, fx: "rain", desc: "Five hidden needles into one target." }),
   S("ghostneedle", "mark", "Ghost Flame Mark", 60, "rain", "aoe", "spirit", "teal", { mult: 3.6, radius: 160, cd: 17, chant: 1.0, desc: "Mark the field with pale spirit flame." }),
-  ...ults("ghostneedle", [["Hundred Shadow Hail", "needles", "ink"], ["Origin-Stitching Needles", "needles", "rose", "hit"], ["Night Without Dawn", "eclipse", "violet"], ["Empty Heaven Barrage", "void", "white"]]),
+  ...ults("ghostneedle", [["Hundred Shadow Hail", "needles", "violet"], ["Origin-Stitching Needles", "needles", "rose", "hit"], ["Night Without Dawn", "eclipse", "ink"], ["Empty Heaven Barrage", "void", "white"]]),
   // ---- Striker
   S("striker", "combo", "Thunder Fist Combo", 9, null, "hit", "fist", "orange", { hits: 4, mult: 1.0, cd: 8, chant: 0.4, fx: "flurry", desc: "Four quick punches with thunder qi." }),
   S("striker", "palm", "Shattering Palm", 20, "combo", "aoe", "bolt", "gold", { mult: 2.4, radius: 130, cd: 11, chant: 0.7, fx: "thunder", desc: "A palm strike that shocks everything close." }),
   S("striker", "fury", "Fury Resolve", 60, "palm", "buff", "flame", "ember", { buff: { atk: 0.5, dur: 12 }, cd: 30, fx: "rage", desc: "Fury burns hotter: +50% ATK for 12 seconds." }),
-  ...ults("striker", [["Thousand Fist Storm", "claws", "ember", "hit"], ["Heaven-Rending Palm", "bolt", "gold"], ["Dragon-Tiger Burst", "tiger", "orange"], ["Mountain Collapse Fist", "mountain", "crimson"]]),
+  ...ults("striker", [["Thousand Fist Storm", "claws", "ember", "hit"], ["Heaven-Rending Palm", "bolt", "orange"], ["Dragon-Tiger Burst", "tiger", "orange"], ["Mountain Collapse Fist", "mountain", "crimson"]]),
   // ---- Sword Demon
   S("sworddemon", "arc", "Crimson Saber Arc", 9, null, "hit", "saber", "crimson", { mult: 3.6, cd: 8, chant: 0.4, desc: "One heavy curved cut." }),
   S("sworddemon", "frenzy", "Blood Frenzy", 20, "arc", "buff", "flame", "crimson", { buff: { atk: 0.45, dur: 12 }, cd: 28, fx: "rage", desc: "The saber thirsts: +45% ATK for 12 seconds." }),
@@ -77,8 +77,8 @@ export const SKILLS = [
   // ---- Eclipse Sovereign
   S("eclipse", "dance", "Twin Moon Dance", 9, null, "hit", "twin", "rose", { hits: 6, mult: 0.7, cd: 9, chant: 0.5, fx: "flurry", desc: "Six rapid cuts from both blades." }),
   S("eclipse", "veil", "Eclipse Veil", 20, "dance", "buff", "eclipse", "azure", { buff: { def: 0.5, atk: 0.2, dur: 12 }, cd: 28, desc: "A shadow veil: +50% DEF and +20% ATK for 12 seconds." }),
-  S("eclipse", "cross", "Sun-Moon Crossing", 60, "veil", "aoe", "sun", "gold", { mult: 3.4, radius: 170, cd: 15, chant: 0.9, desc: "Two arcs cross where the enemies stand." }),
-  ...ults("eclipse", [["Total Eclipse Edge", "eclipse", "violet"], ["Dawn and Dusk Cross", "sun", "ember", "hit"], ["Starless Twin Heavens", "void", "ice"], ["Sovereign of Day and Night", "taiji", "white"]]),
+  S("eclipse", "cross", "Sun-Moon Crossing", 60, "veil", "aoe", "sun", "rose", { mult: 3.4, radius: 170, cd: 15, chant: 0.9, desc: "Two arcs cross where the enemies stand." }),
+  ...ults("eclipse", [["Total Eclipse Edge", "eclipse", "rose"], ["Dawn and Dusk Cross", "sun", "ember", "hit"], ["Starless Twin Heavens", "void", "ice"], ["Sovereign of Day and Night", "taiji", "white"]]),
   // ---- War Sovereign
   S("war", "thrust", "Dragon Lance Thrust", 9, null, "hit", "spear", "gold", { mult: 4, cd: 9, chant: 0.5, fx: "dash", desc: "A long, straight thrust with reach." }),
   S("war", "banner", "Sweeping Banner", 20, "thrust", "aoe", "fan", "crimson", { mult: 2.2, radius: 170, cd: 11, chant: 0.7, fx: "crescent", desc: "Sweep the spear and its banner through the line." }),

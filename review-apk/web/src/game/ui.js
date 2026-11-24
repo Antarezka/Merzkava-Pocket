@@ -1,4 +1,5 @@
 // In-game HUD + panels (bag, home & storage, build, facility, merchant, quests, pause). Pure DOM, no framework.
+import { installAutomation } from "./auto.js";
 import { minuteOfDay, dayIndex } from "./data/clock.js";
 import { housePlan, upgradeHouse, houseLevel } from "./data/house.js";
 import { ROSTER, speciesById, getHero, expToNext, MAX_LEVEL, TIER_LABEL } from "./data/mobs.js";
@@ -57,11 +58,12 @@ export function createGameUI({ hud, layer, toastBox, eco, catalog, identity, aud
   function close() { sheet?.remove(); sheet = null; if (merchantTick) { clearInterval(merchantTick); merchantTick = null; } }
   function open(title, { sub, tabs, render, initial }) {
     close(); const body = h("div", { class: "gp-body" }), tabBox = h("div", { class: "gp-tabs" }), subEl = h("small", null, sub || "");
-    let tab = initial || tabs?.[0]?.[0]; const redraw = () => { tabBox.replaceChildren(...(tabs || []).map(([id, lab]) => h("button", { class: "gm-chip" + (id === tab ? " on" : ""), onclick: () => { tab = id; audio.tap(); redraw(); } }, lab))); const nodes = render(tab, redraw, subEl); body.replaceChildren(...(Array.isArray(nodes) ? nodes : [nodes])); };
+    let tab = initial || tabs?.[0]?.[0]; const redraw = () => { tabBox.replaceChildren(...(tabs || []).map(([id, lab]) => h("button", { class: "gm-chip" + (id === tab ? " on" : ""), onclick: () => { tab = id; audio.tap(); redraw(); } }, lab))); const nodes = render(tab, redraw, subEl); body.replaceChildren(...(Array.isArray(nodes) ? nodes : [nodes]).flat().filter((n) => n != null && n !== false)); };
     sheet = h("div", { class: "gp", onclick: (e) => { if (e.target === sheet) close(); } }, h("div", { class: "gp-sheet" }, h("div", { class: "gp-grab" }), h("div", { class: "gp-head" }, h("h3", null, title), subEl, h("button", { class: "gp-x", onclick: () => { audio.tap(); close(); } }, "✕")), tabs ? tabBox : null, body));
     layer.append(sheet); redraw(); const sub2 = eco.on("change", () => { if (!sheet?.isConnected) return sub2(); redraw(); }); off.push(sub2); return { redraw };
   }
   api.close = close;
+  installAutomation({ api, h, open, audio, eco, getEngine, cat });   // AUTOMATION menu + Auto Draw / quick-use (HUD AUTO tag: hold)
   const tile = (item, qty, on, onclick) => h("button", { class: "gp-item" + (on ? " on" : ""), onclick }, h("i", { style: `background:${CAT_COL[item.category] || "#6a5a7a"}` }, item.name[0]), item.name, qty != null ? h("em", null, fmt(qty)) : null);
 
   // ---------------------------------------------------------------- hunting (auto-grind target list)

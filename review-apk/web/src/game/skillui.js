@@ -76,7 +76,7 @@ export function installSkillPanels({ api, h, open, close, eco, audio, cat, getEn
   };
 
   // ======================================================================= SKILLS: Skill Library (everything unlocked, equip into the 4 slots) + class Skill Book (ACTIVE class only)
-  let slotSel = 0, bookSel = null; const ic = (sk, n = 44) => h("span", { class: "sk-wrap", html: skillIcon(sk.m, sk.c, n) });
+  let slotSel = 0, bookSel = null; const ic = (sk, n = 44) => h("span", { class: "sk-wrap", html: skillIcon(sk, n) });
   const typeText = (sk, st) => sk.type === "heal" ? `Heals ${Math.round(sk.heal * 100)}% HP` : sk.type === "buff" ? Object.entries(sk.buff).filter(([k]) => k !== "dur").map(([k, v]) => `+${Math.round(v * 100)}% ${k.toUpperCase()}`).join(" ") + ` · ${sk.buff.dur}s` : `${sk.hits > 1 ? sk.hits + " × " : ""}${fx2(sk.mult * (1 + st.skillPct / 100))}× ATK${sk.type === "aoe" ? " · area" : ""}`;
   api.openSkills = (tab0) => {
     const tabs = () => [["library", "Skill Library"], ...(activeClass(eco) ? [["book", "Class Skill Tree"]] : [])];
@@ -87,7 +87,7 @@ export function installSkillPanels({ api, h, open, close, eco, audio, cat, getEn
       const mode = h("div", { class: "sb-mode" }, h("span", null, h("b", null, r.auto ? "Auto skills" : "Manual skills"), h("small", null, r.auto ? "Slots fire on their own while Auto is on." : "Slots only fire when you tap them.")), h("button", { class: "gm-btn sm", onclick: () => { audio.tap(); setAuto(eco, !r.auto); redraw(); } }, r.auto ? "MANUAL" : "AUTO"));
       const known = SKILLS.filter((s) => r.owned[s.id]);
       const list = known.map((sk) => { const eq = r.slots.indexOf(sk.id), u = usable(eco, sk.id);
-        return h("div", { class: "sb-row" + (u.ok ? "" : " dim") }, ic(sk), h("div", { class: "sb-info" }, h("b", null, sk.name, sk.ult ? h("em", { class: "sb-ult" }, "ULTIMATE") : null), h("small", null, `${typeText(sk, st)} · ${sk.cd}s cd · ${fx2(sk.chant * (1 - st.cdr / 100))}s chant`), !u.ok ? h("small", { class: "mt-why" }, u.why) : null),
+        return h("div", { class: "sb-row" + (u.ok ? "" : " dim") }, ic(sk), h("div", { class: "sb-info" }, h("b", null, sk.name, sk.ult ? h("em", { class: "sb-ult" }, "ULTIMATE") : null), h("small", null, `${typeText(sk, st)} · ${sk.cd}s cd${sk.chant > 0 ? ` · ${fx2(sk.chant * (1 - st.cdr / 100))}s chant` : ""}`), !u.ok ? h("small", { class: "mt-why" }, u.why) : null),
           eq === slotSel ? h("button", { class: "gm-btn sm ghost", onclick: () => { audio.tap(); setSlot(eco, slotSel, null); redraw(); } }, `SLOT ${slotSel + 1} ✕`) : h("button", { class: "gm-btn sm", onclick: () => { audio.tap(); setSlot(eco, slotSel, sk.id); redraw(); } }, eq >= 0 ? `→ ${slotSel + 1}` : `EQUIP ${slotSel + 1}`)); });
       return [slots, mode, ...list, h("p", { class: "gc-note" }, cls ? "Everything you unlock stays here and can be equipped whatever class is active. Ultimates only work while their own class is active." : "You are Unclassed. Reach Lv 9, then find the Class Change NPC in the Village to begin a class and its Skill Book.")];
     } });
@@ -102,7 +102,7 @@ export function installSkillPanels({ api, h, open, close, eco, audio, cat, getEn
     const detail = h("div", { class: "gp-card bk-detail" }, h("div", { class: "bk-dh" }, ic(sel, 54), h("div", null, h("h4", null, sel.name, sel.ult ? h("em", { class: "sb-ult" }, `ULTIMATE ${sel.ult}`) : null), h("small", null, `${tierLabel(sel)[0]} · ${typeText(sel, st)} · ${sel.cd}s cd`))), h("p", null, sel.ult ? "A signature technique. It unlocks here, but only works while this class is active." : sel.desc),
       done ? h("p", { class: "sb-req ok" }, "✓ Unlocked — equip it in the Skill Library.") : h("div", { class: "sb-reqs" }, req(true, "Class: " + cls.name), req(lvl >= sel.lv, `Level ${sel.lv}`), sel.parent ? req(isUnlocked(eco, sel.parent), SKILL[sel.parent].name) : null, req(booksOf(eco, sel.id) >= cost.books, `Skill books ${booksOf(eco, sel.id)}/${cost.books}`), ...cost.mats.map(([n, q]) => { const it = cat.byName(n); return req(it && eco.total(it.item_id) >= q, `${n} ${fx2(Math.min(q, it ? eco.total(it.item_id) : 0))}/${q}`); })),
       done ? null : h("button", { class: "gm-btn", disabled: !c.ok, onclick: () => { const x = unlock(eco, sel.id, cat, lvl); if (x.ok) { audio.ok(); api.toast(`${sel.name} unlocked`); } else { audio.no(); api.toast("Missing: " + c.reasons.join(", ")); } redraw(); } }, "UNLOCK"));
-    return [h("div", { class: "bk-head" }, h("span", { class: "sk-wrap", html: skillIcon(cls.m, cls.c, 52) }), h("div", null, h("b", null, cls.name), h("small", null, `${cls.weapon} · ${cls.identity}`))),
+    return [h("div", { class: "bk-head" }, h("span", { class: "sk-wrap", html: skillIcon(cls, 52) }), h("div", null, h("b", null, cls.name), h("small", null, `${cls.weapon} · ${cls.identity}`))),
       h("div", { class: "gs-sec" }, "CLASS SKILL TREE"), h("div", { class: "bk-map" }, row(reg), h("div", { class: "gs-sec", style: "margin-top:10px" }, "SIGNATURE ULTIMATES · Lv 100 / 300 / 404 / 666"), row(ult)), detail,
       h("p", { class: "gc-note" }, "Level milestones make a skill eligible — you still need the class, the previous skill and its materials. Skill books drop from monsters; other materials come from the hunting zones. Only your active class's book is shown.")];
   }
@@ -112,7 +112,7 @@ export function installSkillPanels({ api, h, open, close, eco, audio, cat, getEn
       const lvl = getHero(eco).lv, cr = classRec(eco), act = cr.active; subEl.textContent = `${eco.wallet().toFixed(2)} xc`;
       return [h("p", { class: "gc-note", style: "margin:0 0 8px" }, `You can own several classes but only one is active. Beginning a class costs ${CLASS_COST} xc (from Lv ${FIRST_CLASS_LEVEL}); switching costs ${SWITCH_COST} xc. Class progress and unlocked skills are never lost.`),
         ...CLASSES.map((c) => { const own = ownsClass(eco, c.id), isAct = act === c.id, can = canAcquireClass(eco, c.id, lvl);
-          return h("div", { class: "sb-row" + (isAct ? " act" : "") }, h("span", { class: "sk-wrap", html: skillIcon(c.m, c.c, 46) }), h("div", { class: "sb-info" }, h("b", null, c.name), h("small", null, `${c.weapon} · ${c.identity}`)),
+          return h("div", { class: "sb-row" + (isAct ? " act" : "") }, h("span", { class: "sk-wrap", html: skillIcon(c, 46) }), h("div", { class: "sb-info" }, h("b", null, c.name), h("small", null, `${c.weapon} · ${c.identity}`)),
             isAct ? h("em", { class: "sb-ult" }, "ACTIVE") : own ? h("button", { class: "gm-btn sm", onclick: () => { const x = switchClass(eco, c.id); if (x.ok) { audio.ok(); api.toast(`Class: ${c.name}`); } else { audio.no(); api.toast(x.reason === "funds" ? "Not enough xc." : "Can't switch."); } redraw(); } }, "SWITCH")
             : h("button", { class: "gm-btn sm", disabled: !can.ok, onclick: () => { const x = acquireClass(eco, c.id, lvl); if (x.ok) { audio.ok(); api.toast(`You begin the ${c.name} path.`); } else { audio.no(); api.toast(x.reason === "level" ? `Reach Lv ${FIRST_CLASS_LEVEL} first.` : "Not enough xc."); } redraw(); } }, can.ok || can.reason === "funds" ? "BEGIN" : `Lv ${FIRST_CLASS_LEVEL}`)); })];
     } });

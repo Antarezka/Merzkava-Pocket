@@ -7,6 +7,7 @@ import { SKILL, CLASS, skillRec, usable, ownsClass, rollBooks, addBooks, qiCost 
 import { buildRig, drawMob } from "./art/mobs.js";
 import { drawMonster, monsterSprite, topOf } from "./art/monsters.js";
 import { zoneById, AREA_NAMES } from "./data/areas.js";
+import { KINDS, tickAuto, useSlot, autoRec } from "./auto.js";
 
 
 // ---- HP bar drawing (world space) -------------------------------------------------------------------------------------------------
@@ -131,6 +132,9 @@ export class Grinder {
     if (st.regen > 0) h.hp = Math.min(st.maxHp, h.hp + st.maxHp * st.regen / 100 * dt); for (const b of this.buffs) if (b.regen) h.hp = Math.min(st.maxHp, h.hp + st.maxHp * b.regen / 100 * dt);
     p.lunge = Math.max(0, (p.lunge || 0) - dt * 5);
     if (!this.on) { if (h.hp < st.maxHp) { h.hp = Math.min(st.maxHp, h.hp + st.maxHp * 0.012 * dt); } return; }
+    // Automation (AUTOMATION menu): quick slots drink / eat by themselves while hunting; optional "stop when the bag is full"
+    this._at = (this._at || 0) + dt; if (this._at >= 0.4) { this._acd ||= {}; tickAuto(this.eco, this._acd, this._at, (k, r) => this._autoUsed(k, r)); this._at = 0; }
+    if (autoRec(this.eco).stopFull && this.eco.bagUsed() >= this.eco.state.bag.slots) { this.setOn(false); this.e.ui.toast?.("Bag is full — Auto stopped."); return; }
     // respawn queue
     for (const r of this.respawn) r.t -= dt; const due = this.respawn.filter((r) => r.t <= 0); if (due.length) { this.respawn = this.respawn.filter((r) => r.t > 0); for (const r of due) this._spawn(r.sp); }
     // mob idle wander
@@ -292,6 +296,11 @@ export class Grinder {
     }
   }
   _flashSprite() { return null; }
+  /** quick-slot use (AUTOMATION menu / manual). returns { ok, reason, name, gain, kind } */
+  useItem(kind, manual) { const r = useSlot(this.eco, kind); if (r.ok) this._autoUsed(KINDS.find((k) => k.id === kind), r, manual); return r; }
+  _autoUsed(k, r, manual) { const p = this.e.player; this.fx.push({ ring: true, x: p.x, y: p.y, t: 0, col: k.id === "hp" ? "255,90,90" : k.id === "qi" ? "74,163,255" : "255,200,90", small: true }); this.e.ui.audio?.ok?.(); this.e.ui.toast?.(`${manual ? "" : "Auto · "}${r.name} (+${r.gain} ${k.id === "meal" ? "Satiety" : k.unit})`); this._emit?.(); }
+  /** Auto Draw feedback: a gold ring around the hero */
+  drawBurst() { const p = this.e.player; this.fx.push({ ring: true, x: p.x, y: p.y, t: 0, col: "255,214,110", big: false }); }
   drawFx(c) {
     c.save(); c.textAlign = "center"; c.lineJoin = "round";
     for (const f of this.fx) { const k = f.t / 1.1; c.globalAlpha = 1 - k * k; if (f.kind) { c.save(); SKFX[f.kind]?.(c, f, k); c.restore(); continue; }
