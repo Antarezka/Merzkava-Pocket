@@ -18,6 +18,9 @@ Skala: P (kemungkinan) / D (dampak) = Rendah · Sedang · Tinggi. Status: OPEN �
 | RK-12 | Dokumen terduplikasi dengan V15/V3 → menyimpang | S | S | Canon Index menunjuk sumber otoritatif; tidak menyalin teks V15 | Claude | MITIGATED |
 | RK-13 | Aset berlisensi pihak ketiga (font CJK untuk ikon kanji) tanpa notice | S | S | Tambah notice OFL ke `docs/legal/THIRD_PARTY_NOTICES.md` (BL-011) | Claude | OPEN |
 | RK-14 | Rilis APK tak sengaja (handoff melarang build/publish tanpa izin) | R | T | BL-093 DEFERRED; tidak menyentuh workflow CI | Claude | MITIGATED |
+| RK-15 | Rute tulis **memori Project tidak tersedia** di sesi ini (hanya docs Project yang bisa ditulis) → keputusan hanya tersimpan di docs, bukan di memori otomatis | S | S | Ringkasan keputusan + alur kerja ditulis ke docs Project (D-098); owner diminta memeriksa memori sendiri | Claude + owner | OPEN |
+| RK-16 | Teks V18/V19 mengecualikan Slot 1 awal dari syarat MAX EXP, tetapi owner berkata Awakening juga butuh EXP cap (C-17) → gerbang bisa terlalu ketat | S | S | Satu flag `REQUIRE_MAX_EXP_AWAKEN`; Q-15 | Owner | OPEN |
+| RK-17 | Pembersihan gambar HUD oleh Claude merusak HUD (dilaporkan owner 24/11 22:00) | T | T | Aset owner dipakai apa adanya (D-097); verifikasi per viewport vs sampel owner | Claude | MITIGATED (sedang dipasang ulang) |
 
 ## B. Changelog (cabang `rpg/base-cleanup`; belum ada rilis; **semua hasil uji = headless saja**)
 | Komit | Isi | Status verifikasi |
@@ -43,3 +46,12 @@ Remote `claude-today2` = `80cbef8` (tidak disentuh). Tidak ada APK yang dibuat.
 - **Decisions made (oleh owner, dicatat di Ledger):** D-072…077 (wallpaper baru 14:23; bingkai menu & reskin menu dalam 19:28; caption developer 19:29). Usulan Claude **bukan** keputusan (Ledger §G).
 - **Owner decisions still needed:** ⛔ Q-09 (ekspor riwayat chat), ⛔ Q-10 (urutan otoritas), ⛔ Q-03 (gerbang renderer); Q-02 (izin hapus remote `rpg/wip-v15`); Q-14 (bahasa visual panel); lalu Q-04/05/06/07/08/11/12/13. Q-01 **tidak relevan lagi** (tata letak cermin diganti bingkai owner).
 - **Exact next action:** BL-002 → perbaiki `hud.js`/`api.frame`, buat `hud.css`, pastikan game boot tanpa error di 5 viewport; lanjut BL-010 (HUD sesuai referensi owner: HP/Qi + Satiety di bawah Qi, EXP tipis di bawah layar, slot skill dengan ikon unik, frame slot kosong, cahaya auto); lalu BL-017/018 (reskin Bag, Skill, Karakter, Equipment, Quest, Opsi, Archive, **Node/Meridian Web**). Commit air terpisah (BL-001). **Jangan** build/publish APK tanpa izin eksplisit.
+
+## C2. Session Handoff — 25 Nov 2026 (Asia/Makassar) · sesi `01NZCKXZubUNSyH4TPRo1FHJ`
+- **Build or document version:** kode = `rpg/base-cleanup` @ `67db3e1` (+ WIP tak ter-commit: dokumen & aset HUD baru); dokumen = paket `docs/rpg` v0.2 DRAFT, **diselaraskan dengan V19** (D-091…099). Basis rilis #429 (`4aa649d`). Tidak ada APK.
+- **Task:** (1) pasang HUD dari file revisi owner (`hud_ui_final_revision.zip` + `hud ui final`), (2) gerbang EXP + kegagalan absorpsi sesuai V19, (3) pasang seluruh UI menu, (4) selaraskan context file, (5) riset inspirasi MMORPG 2D.
+- **Status:** (4) **DONE** pada 25/11 03:46 — V19 ditulis ke Project, docs diperbarui; (1) **IN PROGRESS** — aset baru dibangun (`public/game-art/hud/*.webp` + `layout.json`), `hud.js`/`hud.css`/`index.js` masih **memakai nama aset lama → HUD tidak boleh di-commit sampai ditulis ulang**; (2) READY (BL-097); (3) READY (peta fungsi dulu); (5) READY.
+- **Decisions made (owner):** D-091…D-099 (EXP cap, V19, aset HUD final & revisi, teks hidup mengikuti sampel, "semua sudah diputuskan", proses). Konflik baru: C-17/Q-15.
+- **Owner decisions still needed:** ⛔ Q-09, ⛔ Q-10, ⛔ Q-03; Q-02, Q-15 (Awakening ikut EXP MAX?), Q-04/05/06/07/08/12/13. Q-11 & Q-14 terjawab.
+- **Tests:** hanya Chromium headless; tidak ada uji perangkat/APK/CI.
+- **Exact next action:** verifikasi anchor HUD (potret, slot tab, chevron) → tulis ulang `hud.css`/`hud.js`/`index.js` → screenshot 4 viewport vs sampel → gerbang EXP (`realms.js`/`mobs.js`/`charui.js`) → Dash/ATK/Pressure → reskin menu + animasi → komit terpisah (HUD, docs). **Jangan** build/publish APK tanpa izin.

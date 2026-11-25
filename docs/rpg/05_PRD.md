@@ -24,7 +24,7 @@ Kolom *Kondisi*: N=normal, E=tepi, X=gagal/kosong, L=loading.
 | PRD-HUD-001 | HUD mengikuti referensi owner (kuning/hitam bersudut): HP, Qi, nama, peta, slot skill | Persetujuan visual owner terhadap tangkapan layar 5 viewport (**keputusan owner**); `A`: tak ada tumpang tindih kotak elemen; teks tak terpotong | D-035 |
 | PRD-HUD-002 | HUD tetap berfungsi di mini-window | 340×560: semua elemen tampil, target sentuh ≥ 40 px, tak ada scroll horizontal | D-011 |
 | PRD-HUD-003 | **Satiety** bar di **bawah** bar Qi, berfungsi | y(Satiety) > y(Qi), sejajar; nilai turun seiring waktu in-game; laju turun **melambat** setelah tiap breakthrough (V15 §19); konsumsi makanan menaikkan; nilai 0 → status peringatan (efek di luar absorpsi = **Q-13**) | D-047 |
-| PRD-HUD-004 | **EXP** = bar horizontal tipis di tepi bawah layar, terpisah dari HP/Qi | Tinggi ≤ 6 px logis, lebar penuh, di 12 px bawah; di batas level realm menampilkan "Breakthrough diperlukan" (V15 §17); tak menimpa Satiety | D-046 |
+| PRD-HUD-004 | **EXP** = bar horizontal tipis di tepi bawah layar, terpisah dari HP/Qi | Tinggi ≤ 6 px logis, lebar penuh, di 12 px bawah; di level cap: EXP penuh → "MAX EXP — Breakthrough siap", EXP < MAX → "Level cap — kumpulkan EXP" (V19, D-091); tak menimpa Satiety | D-046 |
 | PRD-HUD-005 | Slot skill: ikon **unik per skill**; slot kosong punya **frame kosong** | Tiap skill ber-id berbeda → hash ikon berbeda (`A`); slot kosong = frame, bukan area transparan | D-036/055 |
 | PRD-HUD-006 | Mode auto punya **cahaya berputar** pada frame skill/penanda cocok, warna kuat sesuai konsep | Animasi aktif hanya saat auto ON; mati saat OFF; ≥ 30 fps pada Medium; opsi mematikan | D-056 |
 | PRD-HUD-007 | Bar HP mob hanya tampil saat menyerang/diserang | Idle > 3 s → bar hilang; kena/menyerang → muncul; boss/sub boss bar besar tetap (task #20) | D-054 |
@@ -92,12 +92,14 @@ Kolom *Kondisi*: N=normal, E=tepi, X=gagal/kosong, L=loading.
 | ID | Persyaratan (rujuk) | Kriteria | Status |
 |---|---|---|---|
 | PRD-SYS-001 | Awakening: roll 1–100, mutasi 10 %, rute bayar (R-02/03) | Distribusi roll teruji statistik 10⁵ sampel; biaya tepat | IU |
-| PRD-SYS-002 | Origin Devourer, Origin Parts, absorpsi (R-04/05) | Alur Lv 1 → absorpsi sukses → Lv 2; gagal → Origin hilang, cangkang tetap, HP near-death | IU (smoke) |
+| PRD-SYS-002 | Origin Devourer, Origin Parts, absorpsi (R-04/05) | Alur Lv 1 → absorpsi sukses → Lv 2; gagal → *candidate Guanghuan* hancur + Origin Heart hilang, **slot selesai utuh**, HP near-death (V19, D-092) | IU (smoke) → string/kode diselaraskan (BL-097) |
 | PRD-SYS-003 | Satiety saat absorpsi: konsumsi otomatis; tanpa makanan → gagal 100 % | Uji unit | IU sebagian |
 | PRD-SYS-004 | Meridian Web: 6 kelopak, topologi berbeda, 133 node/path, 6 SP | Tiap path: derajat/diameter/graf berbeda (`A`); semua node terhubung; 798 node total | PL (regenerasi) |
 | PRD-SYS-005 | Kelas, Skill Tree kelas aktif, Ultimate (R-09) | Tab kelas lain tak tampil | IU sebagian |
 | PRD-SYS-006 | Equipment 7 slot, Specialist 216 SP bersyarat 7/7 (R-10) | 6/7 → 216 SP nonaktif, node bersumber Specialist nonaktif, alokasi **tetap tersimpan** | PL |
 | PRD-SYS-007 | Ekosistem Lv 80+ (R-12) | Katalog Lv 80+ terklasifikasi per peran | PL |
+| PRD-SYS-008 | **Gerbang EXP**: Slot 2–9 butuh slot sebelumnya terisi + level cap + EXP MAX; Awakening butuh EXP MAX (D-091, C-17); Origin Heart tak melewati syarat | Uji unit: Lv cap & EXP < MAX → `canAbsorb` salah, UI tampil "EXP belum MAX"; EXP MAX & slot kosong → salah; ketiganya terpenuhi → benar; breakthrough mengurangi bank EXP dan menuju Lv 1 realm berikut; flag `REQUIRE_MAX_EXP_AWAKEN` membalik Awakening | PL |
+| PRD-SYS-009 | Gagal absorpsi: candidate Guanghuan hancur, Origin Heart hilang, slot selesai tak berubah (D-092) | Uji unit: setelah `failAbsorb` slot 1…n−1 identik dengan sebelumnya; slot n kosong; HP near-death | PL |
 | PRD-STO-001 | Opening O1–O5 & MQ 01–12 sesuai V3 | Checklist alur tiap node; dialog Guru **verbatim** (V3 O1) | PL |
 | PRD-STO-002 | 96 NPC + 7 karakter tambahan + `ronin_mask` tampil dengan aset benar | 96 PNG NPC ada, tanpa teks/bayangan terpanggang | PL |
 

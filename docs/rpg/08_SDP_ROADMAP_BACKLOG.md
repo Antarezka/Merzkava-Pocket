@@ -72,6 +72,7 @@ Tugas #1–#5, #25–#26, #34, #35, #37 selesai (lihat daftar tugas).
 | BL-080 | Preset & opsi grafis + radius visibilitas | P1 | BL-003 | D-010 | PLT-004/005 | BACKLOG | 0,6 |
 | BL-081 | Keputusan renderer setelah benchmark Tecno | P1 | BL-003 + owner | ADR-001 | PLT-003 | BLOCKED (butuh perangkat) | 0,2–1,5 |
 | BL-090 | Regresi + laporan uji jujur | P0 | per milestone | Framework | — | berjalan | — |
+| BL-097 | **Selaraskan game dengan V19**: gerbang EXP (PRD-SYS-008), kegagalan absorpsi (PRD-SYS-009), string istilah (Origin Persona / Origin Heart, satu per satu) | P0 | D-091/092 | V19 | SYS-008/009 | READY | 0,6 |
 | BL-092 | Merge `rpg/base-cleanup` → `claude-today2` (ADR-005) | P2 | istilah bersih, BL-004 | handoff | — | BACKLOG | 0,3 |
 | BL-093 | Build APK | — | **izin eksplisit owner** | handoff | — | DEFERRED | — |
 

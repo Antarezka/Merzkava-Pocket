@@ -6,7 +6,7 @@ Viewport baku: 360×640, 390×844, 412×915, 460×960, mini-window 340×560.
 ## 1. Laporan uji yang sudah dijalankan (bukti nyata)
 | ID | Terkait | Uji | Lingk. | Hasil | Catatan |
 |---|---|---|---|---|---|
-| TR-01 | PRD-SYS-001…003 | Smoke V15: awaken → origin → absorb | B | **PASS** (sesi sebelumnya) | Bukan uji statistik/regresi lengkap |
+| TR-01 | PRD-SYS-001…003 | Smoke V15: awaken → origin → absorb | B | **PASS** (sesi sebelumnya; **perlu diulang** setelah gerbang EXP V19 — PRD-SYS-008/009) | Bukan uji statistik/regresi lengkap |
 | TR-02 | PRD-MEN-001/002 | Render menu 390×844 & 412×915 (versi wallpaper baru, lalu versi frame) | B | **PASS** (tanpa error konsol) | Dua kali dijalankan setelah tiap perubahan |
 | TR-03 | PRD-MEN-001 | WebP animasi benar-benar berganti frame (selisih piksel naik 0,015 → 0,125 dalam 1,3 s) | B | **PASS** | Gerak halus = sifat GIF asli (selisih rata-rata sangat kecil) |
 | TR-04 | PRD-UI-001 (menu utama) | Ketuk tombol nonaktif → tak terjadi apa-apa; ketuk-1 "Options" → hanya pointer pindah; ketuk-2 → menu Opsi terbuka | B (Playwright touch) | **PASS** | Dialog: lihat TR-05 |

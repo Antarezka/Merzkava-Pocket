@@ -24,6 +24,8 @@
 | S9 | 7 transkrip sub-agent (17 & 20 Nov) | Ya | Brief dibaca; semuanya berhenti oleh *5-hour limit*; tidak ada keluaran terverifikasi | Bukti tugas terpotong |
 | S10 | Repo `Antarezka/Merzkava-Pocket` (cabang `rpg/base-cleanup`, `rpg/wip-v15`, `claude-today2`), `CLAUDE_GAME_REPLACEMENT_HANDOFF.md` | Ya | Ya (git log, struktur, handoff) | Bukti implementasi |
 | S11 | Repo lama `/home/claude/merzkava-pocket` (`feat/game-mode-rebuild`) | Ya | Tidak ditinjau ulang | Arsip |
+| S13 | `V17_Merzkava_Origin_Guanghuan.html` + `V6_Merzkava_Origin_Name_Database.md` (zip `f9036e59-Merzkava_V17_V6_Files.zip`, diterima 24/11) | Ya | **Ya**: V17 changelog, §18–19 (istilah), pencocokan frasa kunci V15↔V17; V6 §2, §7, catatan revisi & validasi. Tabel efek node & seluruh 108 entri katalog **tidak** dibaca satu-per-satu | **Baseline sistem terbaru** (menggantikan S6 untuk istilah; V15/V16 = historis); V6 = katalog nama Origin Persona |
+| S14 | `V19_Merzkava_Origin_Guanghuan.html` (zip V19, diterima 24/11 17:03; di-sync ke Project 25/11 03:46) | Ya | **Ya**: diff teks penuh V17↔V19 (112 baris selisih): judul/versi, tabel realm & §19 gerbang berulang (MAX EXP), §20 diagram breakthrough, kegagalan absorpsi (candidate Guanghuan), changelog v19 + v18 (historis). Bagian lain tidak berubah | **Baseline sistem terbaru** — menggantikan S13 untuk teks sistem (S13/V17 = historis; V6 tetap katalog nama) |
 | S12 | Repositori lore "Merzkava Universe" (disebut V15 §27.2) | **Tidak** | — | Tidak diverifikasi; tidak ada fakta lore yang dikarang |
 
 **Sumber yang diharapkan tetapi hilang/tidak terjangkau:** S2 kata asli, S3, S4, S12, dan **isi 6 video MP4 lama** (tidak ditonton ulang di fase ini; hanya video air 22/11 yang pernah ditinjau).

@@ -10,10 +10,10 @@ Origin = manifestasi eksistensi karakter; Awakening membuka gerbang Nothingness 
 
 ## 3. Perjalanan pemain (progresi)
 1. **Customization → Prologue (V3 O1) → Loading → Panduan UI (O3, waktu berhenti) → Tutorial tempur Lv 1 (O4) → Kepala Desa datang lewat jalur masuk akal (O5).**
-2. Lv 1: EXP boleh naik tetapi tidak naik level; Awakening (rute: Independen 3 Xuan Gold 76 Xuan Silver / Subsidi Kekaisaran 10 Xuan Silver) → cangkang + Slot 1.
-3. Dapatkan Origin dari Origin Beast (Devourer) → **Absorpsi 1 hari in-game** (Satiety otomatis dikonsumsi; interupsi Aura Repulsion acak) → Lv 2, Guanghuan Initiate.
-4. Lv 74 → Slot 2 → … breakthrough tiap 74 level hingga Lv 666 (Primordial).
-Lihat V15 §17–§22, V3 MQ 01–12.
+2. Lv 1: EXP boleh naik tetapi tidak naik level; saat **bar EXP penuh (MAX)** Awakening dapat dijalankan (aturan owner 24/11, D-091; konflik teks V18 → C-17/Q-15) (rute: Independen 3 Xuan Gold 76 Xuan Silver / Subsidi Kekaisaran 10 Xuan Silver) → cangkang + Slot 1.
+3. Dapatkan **Origin Heart** dari Origin Beast (Devourer) → **Absorpsi 1 hari in-game** (Satiety otomatis dikonsumsi; interupsi Aura Repulsion acak) → Lv 2, Guanghuan Initiate. **Gagal** (V19, D-092): *candidate Guanghuan* yang sedang diserap hancur, Origin Heart hilang, slot selesai utuh, HP near-death.
+4. Slot 2–9 hanya terbuka bila **slot sebelumnya terisi + level cap realm (Lv 74/148/222/296/370/444/518/592) + bar EXP penuh (MAX EXP)** (V18/V19, D-091); Lv cap dengan EXP < MAX tidak cukup; Origin Heart tidak bisa menggantikan syarat. Lalu absorpsi sukses → Lv 1 realm berikutnya, … hingga Lv 666 (Primordial).
+Lihat V19 §17–§22 (V15 historis), V3 MQ 01–12.
 
 ## 4. Karakter: stat, Meridian Web, kelas
 - Level memberi 3 SP; node 6 SP; total 2 637 SP maksimum (R-07). Satu menu **Node System** berisi Meridian Web (V15 §21).
