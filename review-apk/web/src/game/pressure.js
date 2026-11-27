@@ -36,8 +36,8 @@ export function drawPressureGround(c, s, time, squash = 0.7) {
   c.save(); c.translate(gx, gy); c.scale(1, squash); c.lineCap = "round";
   // a dark, heavy patch of floor under the emitter
   const g = c.createRadialGradient(0, 0, 4, 0, 0, R * 0.55); g.addColorStop(0, `rgba(${s.by === "foe" ? "40,4,22" : "10,12,34"},${(0.42 * a).toFixed(3)})`); g.addColorStop(1, "rgba(0,0,0,0)"); c.fillStyle = g; c.beginPath(); c.arc(0, 0, R * 0.55, 0, 6.2832); c.fill();
-  for (let i = 0; i < 3; i++) { const q = (time * 0.42 + i / 3) % 1, r = Math.max(2, q * R), al = (1 - q) * 0.62 * a; if (al < 0.01) continue;
-    c.strokeStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${al.toFixed(3)})`; c.lineWidth = 3 + 11 * (1 - q); c.beginPath(); c.arc(0, 0, r, 0, 6.2832); c.stroke();
+  for (let i = 0; i < 3; i++) { const q = (time * 0.42 + i / 3) % 1, r = Math.max(2, q * R), al = Math.min(1, (1 - q) * 0.8 * a); if (al < 0.01) continue;
+    c.strokeStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${al.toFixed(3)})`; c.lineWidth = 4 + 14 * (1 - q); c.beginPath(); c.arc(0, 0, r, 0, 6.2832); c.stroke();
     c.strokeStyle = `rgba(255,255,255,${(al * 0.35).toFixed(3)})`; c.lineWidth = 1.2; c.beginPath(); c.arc(0, 0, r, 0, 6.2832); c.stroke(); }
   c.restore();
 }
@@ -54,9 +54,7 @@ export function drawPressure(c, W, H, s, time, src) {
   // 2. a heavy vignette that closes in and breathes
   const r0 = base * (0.62 - 0.30 * a - 0.03 * wave), g = c.createRadialGradient(W / 2, H / 2, Math.max(0, r0), W / 2, H / 2, Math.max(W, H) * 0.78);
   g.addColorStop(0, "rgba(6,3,14,0)"); g.addColorStop(1, `rgba(${foe ? "26,4,16" : "6,6,22"},${(0.78 * a).toFixed(3)})`); c.fillStyle = g; c.fillRect(0, 0, W, H);
-  // 3. slow pressure waves radiating from the source (the emitter)
-  const sx = src ? src.x : W / 2, sy = src ? src.y : H / 2, R = Math.hypot(Math.max(sx, W - sx), Math.max(sy, H - sy)); c.lineCap = "round";
-  for (let i = 0; i < 3; i++) { const q = (time * 0.42 + i / 3) % 1, r = q * R, al = (1 - q) * 0.34 * a; if (al < 0.01) continue; c.strokeStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${al.toFixed(3)})`; c.lineWidth = 3 + 15 * (1 - q); c.beginPath(); c.arc(sx, sy, r, 0, 6.2832); c.stroke(); }
+  // 3. (owner 28/11) the round pressure waves are NOT drawn on the screen any more: they were replaced by the flat rings on the ground (drawPressureGround), for player- AND foe-emitted Pressure.  `src` stays in the signature for callers.
   // 4. the air presses down: thin dark streaks sinking through the picture
   c.strokeStyle = `rgba(${foe ? "30,6,20" : "8,10,30"},${(0.2 * a).toFixed(3)})`; for (const q of STREAKS) { const y = ((time * 70 * q.sp + q.y * (H + 120)) % (H + 120)) - 60, x = q.x * W; c.lineWidth = q.w; c.beginPath(); c.moveTo(x, y); c.lineTo(x, y + q.len); c.stroke(); }
   c.restore();
