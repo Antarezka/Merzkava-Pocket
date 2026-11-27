@@ -251,6 +251,7 @@ export class GameEngine {
     if (this.ghost && w.claim) { const T = w.tile, cl = w.claim; c.save(); c.globalAlpha = 0.22; c.fillStyle = "#f2e08a"; c.fillRect(cl.c0 * T, cl.r0 * T, (cl.c1 - cl.c0 + 1) * T, (cl.r1 - cl.r0 + 1) * T); c.restore(); }
     // soft shadows on the ground: they follow the sun, sway with the canopy and fade at night
     A.drawShadows(c, w, this.time, view, sun, hidden); if (w.home) { const h0 = this._houseSprite; A.drawSilShadow(c, h0.canvas, w.home.x, w.home.y + 10, h0.w, h0.h, sun, 0.4); for (const f of this.eco.facilities()) { const r = this.facRect(f), sp = r && this.facSprite(f); if (sp) A.drawSilShadow(c, sp.canvas, r.cx, r.y + r.h, r.w, r.h, sun, 0.35); } }
+    this.grind.drawPressureGround?.(c);   // Pressure rings flat on the floor (ground layer)
     this.grind.drawTelegraphs?.(c);   // red hit area of the monster that is about to strike (ground layer)
     // entity list (y-sorted)
     const list = [], pad = 120, x0 = cam.x - pad, x1 = cam.x + vw + pad, y0 = cam.y - pad, y1 = cam.y + vh + pad + 160;

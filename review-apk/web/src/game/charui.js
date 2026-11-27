@@ -4,14 +4,14 @@
 import { getHero, expToNext, addExp, ROSTER, MAX_LEVEL } from "./data/mobs.js";
 import { statsOf, pointsOf } from "./data/progression.js";
 import { activeClass, classRec, CLASS, skillsOfClass, isUnlocked, addBooks, SKILL } from "./data/skills.js";
-import { REALMS, STAGES, stageRange, realmOf, stageOf, title, cult, gateOf, passedOf, ROUTES, RARITY, rollInnateOrigin, mutateInnateOrigin, awaken, elementOf, gradeOf, originAbility, partOf, gradeYears, SAT, foodList, foodCount, eat, satOf,
+import { REALMS, STAGES, stageRange, realmOf, stageOf, title, cult, gateOf, passedOf, ROUTES, RARITY, rollInnateOrigin, mutateInnateOrigin, awaken, expMax, gateReady, REQUIRE_MAX_EXP_AWAKEN, elementOf, gradeOf, originAbility, partOf, gradeYears, SAT, foodList, foodCount, eat, satOf,
   canAbsorb, startAbsorb, tickAbsorb, resolveAura, abortAbsorb, upkeepsNeeded, absorbMin, tickSatiety, rollBeastOrigin, targetSlot, slotStates, absorbDays, BEAST_CATS, BEAST_TRAITS } from "./data/realms.js";
 import { realMsToSimMin, simMinToRealMs } from "./data/clock.js";
 import { createAura } from "./aura.js";
 
 const fmt = (n) => (Math.round(n * 100) / 100).toString();
 const price = (s) => (s >= 100 ? `${Math.floor(s / 100)} Xuan Gold${s % 100 ? ` ${s % 100} Xuan Silver` : ""}` : `${s} Xuan Silver`);
-const NO = { awaken: "Awaken your Origin first.", no_gate: "No Guanghuan slot is open yet — reach your realm's level cap first.", prev_slot: "The preceding Guanghuan slot must be occupied first.", no_slot: "You need an Origin taken from an Origin Beast with Origin Devourer.", busy: "An Origin is already being absorbed." };
+const NO = { exp: "EXP MAX first — fill your EXP bar at the level cap, then you may proceed.", awaken: "Awaken your Origin first.", no_gate: "No Guanghuan slot is open yet — reach your realm's level cap first.", prev_slot: "The preceding Guanghuan slot must be occupied first.", no_slot: "You need an Origin taken from an Origin Beast with Origin Devourer.", busy: "An Origin is already being absorbed." };
 const SQS = [{ id: "copyist", name: "The Copyist's Errand", need: [["Writing Paper", 6]], books: 2, blurb: "The registrar has run out of paper." }, { id: "lamps", name: "Lamps for the Archive", need: [["Lantern Oil", 4], ["Candle", 2]], books: 3, blurb: "The reading hall goes dark at dusk." },
   { id: "herbs", name: "Pressed Herbs", need: [["Wild Angelica", 5]], books: 3, blurb: "The scholars press herbs between the pages." }];
 
@@ -55,7 +55,7 @@ export function installCharPanels({ api, h, open, close, eco, audio, music, getO
   function ov(hr, c, redraw) {
     const st = statsOf(eco), gate = gateOf(eco), need = expToNext(hr.lv), cls = activeClass(eco), bound = c.slots.filter(Boolean).length, rar = c.innate && RARITY[c.innate.rarity];
     return [h("div", { class: "cu-hero" }, h("div", null, h("b", null, eco.state.profile.name), h("small", null, `Level ${hr.lv} · ${title(hr.lv)}`)), h("span", { class: "cu-pw" }, "⚔ " + Math.round(st.atk * 12 + st.maxHp * 0.35))),
-      bar(gate ? 1 : hr.exp / need, gate ? "#ff9f4a" : "var(--acc)"), h("p", { class: "gc-note" }, gate === "awaken" ? `EXP ${Math.floor(hr.exp)} banked — awaken your Origin at the Awakening Facility (Village) first.` : gate === "slot1" ? `EXP ${Math.floor(hr.exp)} banked — Guanghuan Slot 1 is open. Hunt an Origin Beast, absorb its Origin, and Guanghuan Initiate (Lv 2) opens.` : gate === "break" ? `Realm cap. EXP ${Math.floor(hr.exp)} is banked and will carry over after the breakthrough.` : `EXP ${Math.floor(hr.exp)} / ${need}`),
+      bar(Math.min(1, hr.exp / need), gate && gateReady(eco) ? "#ff9f4a" : "var(--acc)"), h("p", { class: "gc-note" }, gate && !gateReady(eco) ? `EXP ${Math.floor(hr.exp)} / ${need} — ${gate === "awaken" ? "awakening" : gate === "slot1" ? "Slot 1" : "the breakthrough"} needs EXP MAX at the level cap. Keep hunting.` : gate === "awaken" ? `EXP ${Math.floor(hr.exp)} banked — awaken your Origin at the Awakening Facility (Village) first.` : gate === "slot1" ? `EXP ${Math.floor(hr.exp)} banked — Guanghuan Slot 1 is open. Hunt an Origin Beast, absorb its Origin, and Guanghuan Initiate (Lv 2) opens.` : gate === "break" ? `Realm cap. EXP ${Math.floor(hr.exp)} is banked and will carry over after the breakthrough.` : `EXP ${Math.floor(hr.exp)} / ${need}`),
       kv("Awakening", c.innate ? "Awakened · record on file" : "Not Awakened", c.innate ? "var(--acc2)" : null), kv("Origin", c.innate ? `${c.innate.name} · ${rar.name}` : "Undiscovered", rar?.col),
       kv("Cultivation", hr.lv <= 1 ? (c.innate ? "Awakened · no Guanghuan Realm yet" : "Not Awakened · no Guanghuan Realm") : `${REALMS[realmOf(hr.lv).n - 1].name} · ${STAGES[stageOf(hr.lv)]}`), kv("Class", cls ? cls.name : "Unclassed"), kv("Guanghuan", `${bound} / 9 bound`),
       kv("HP cap / Qi cap", `${st.maxHp} / ${st.qiCap}`), kv("Stat points", `${pointsOf(eco).free} free`),
@@ -118,6 +118,7 @@ export function installCharPanels({ api, h, open, close, eco, audio, music, getO
     const npc = { model: n.model, view: "SW" }, say = (t, ch) => api.say([{ who: "npc", npc, name: n.name, text: t, choices: ch }]), c = C(), lv = getHero(eco).lv;
     if (c.innate) { await say("Your record is already in the Hall's register. " + (gateOf(eco) === "slot1" ? "Guanghuan Slot 1 stands open and empty — find an Origin Beast, and absorb the Origin it leaves behind." : "May your Origin grow strong.")); return; }
     if (lv > 1) { await say("The Hall awakens novices at Level 1 only. Your record is not in our register."); return; }
+    if (REQUIRE_MAX_EXP_AWAKEN && !expMax(eco)) { await say(`The Hall reads only a novice whose EXP bar is full. You have ${Math.floor(getHero(eco).exp)} of ${expToNext(1)} — gather more experience, then return.`); return; }
     const routes = ROUTES.filter((r) => !r.public || n.public), r = await say("Welcome to the Awakening Hall. You are Not Awakened — your Origin is still undiscovered, and every Guanghuan slot is closed to you until it is. Choose a service route.", [...routes.map((x) => `${x.name} — ${price(x.silver)}`), "Not now"]);
     if (r == null || r >= routes.length) return; const rt = routes[r];
     if (eco.wallet() + 1e-9 < rt.silver) { await say(`That route costs ${price(rt.silver)} (${rt.silver} xc). You carry ${fmt(eco.wallet())} xc. The fee covers the service, tax, documents and your Proof Token.`); return; }

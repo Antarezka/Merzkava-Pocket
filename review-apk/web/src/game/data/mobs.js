@@ -97,10 +97,10 @@ export const TIER_SCALE = { mob: 1, sub: 1.45, boss: 1.95 };
 export const sizeOf = (sp) => (ART[sp.art]?.h || 90) * TIER_SCALE[sp.tier];
 
 import { statsOf, LEVEL_CAP, heroRec } from "./progression.js";
-import { gateOf } from "./realms.js";
+import { gateOf, setExpBar } from "./realms.js";
 
 // ---------------------------------------------------------------- hero progression
-export const expToNext = (lv) => Math.round(28 * Math.pow(lv, 1.6));   // hard grind: ~30 kills per level around Lv 10
+export const expToNext = (lv) => Math.round(28 * Math.pow(lv, 1.6)); setExpBar(expToNext);   // hard grind: ~30 kills per level around Lv 10
 export function getHero(eco) {
   const h = heroRec(eco), st = statsOf(eco); if (h.hp == null || h.hp > st.maxHp) h.hp = st.maxHp; if (h.qi == null || h.qi > st.qiCap) h.qi = st.qiCap; if (!h.species) h.species = defaultSpecies(h.lv); return h;
 }

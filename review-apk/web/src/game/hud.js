@@ -8,7 +8,7 @@ import { statsOf, pointsOf, powerOf, NODE_COST } from "./data/progression.js";
 import { SKILLS, SKILL, skillRec, canUnlock, setAuto, SLOT_COUNT } from "./data/skills.js";
 import { uiIcon, skillIcon } from "./art/icons.js";
 import { zoneById, AREA_NAMES } from "./data/areas.js";
-import { gateOf, cult, SAT, title as realmTitle } from "./data/realms.js";
+import { gateOf, gateReady, cult, SAT, title as realmTitle } from "./data/realms.js";
 import { KINDS, autoRec, slotInfo } from "./auto.js";
 
 const fmt = (n) => (Math.round(n * 100) / 100).toString();
@@ -133,9 +133,9 @@ export function buildHud({ h, hud, eco, audio, api, getEngine }) {
   api.frame = () => {
     const e = getEngine(), sim = eco.now(), m = minuteOfDay(sim), hr = getHero(eco), st = statsOf(eco), g = e?.grind, need = expToNext(hr.lv), cu = cult(eco);
     if (lastKey.lv !== hr.lv) { lastKey.lv = hr.lv; lvB.textContent = String(hr.lv); lvD.classList.toggle("l3", hr.lv >= 100); lvD.classList.toggle("l2", hr.lv >= 10 && hr.lv < 100); } fitName(eco.state.profile.name);
-    const gate = gateOf(eco); setW(xpI, "xp", hr.lv >= MAX_LEVEL || gate ? 100 : hr.exp / need * 100); xpI.classList.toggle("gate", !!gate);
-    setT(xpT, "xpt", hr.lv >= MAX_LEVEL ? "MAX" : gate ? (gate === "awaken" ? "AWAKEN" : "BREAKTHROUGH") : (hr.exp / need * 100).toFixed(1) + "%");
-    hero.classList.toggle("gated", !!gate); fitTag(gate ? (gate === "awaken" ? "AWAKEN" : gate === "slot1" ? "ABSORB" : "BREAK") : realmTitle(hr.lv).split(" · ")[0].toUpperCase());
+    const gate = gateOf(eco), ready = !!gate && gateReady(eco); setW(xpI, "xp", hr.lv >= MAX_LEVEL ? 100 : Math.min(100, hr.exp / need * 100)); xpI.classList.toggle("gate", ready);   // the bar fills with EXP; the gate label shows only at EXP MAX
+    setT(xpT, "xpt", hr.lv >= MAX_LEVEL ? "MAX" : ready ? (gate === "awaken" ? "AWAKEN" : "BREAKTHROUGH") : gate ? "EXP " + Math.min(100, hr.exp / need * 100).toFixed(1) + "%" : (hr.exp / need * 100).toFixed(1) + "%");
+    hero.classList.toggle("gated", ready); fitTag(ready ? (gate === "awaken" ? "AWAKEN" : gate === "slot1" ? "ABSORB" : "BREAK") : realmTitle(hr.lv).split(" · ")[0].toUpperCase());
     setBar(hpB, "hp", hr.hp / st.maxHp); { const q = hr.qi ?? st.qiCap; setBar(qiB, "qi", q / st.qiCap); }
     { const sat = Math.max(0, Math.min(100, cu.sat ?? 100)); setBar(satB, "sat", sat / 100); satB.el.classList.toggle("low", sat <= SAT.low && sat > 0); }
     fitDay(`Day ${dayIndex(sim) + 1}`); setT(clkT, "clk", `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(Math.floor(m % 60)).padStart(2, "0")}`);

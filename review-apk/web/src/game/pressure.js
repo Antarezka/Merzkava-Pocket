@@ -29,6 +29,19 @@ export function prsEnv(s) { if (!s) return 0; const a = Math.min(1, s.t / PRS.fa
 const hash = (i) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 const STREAKS = Array.from({ length: 26 }, (_, i) => ({ x: hash(i), y: hash(i + 40), len: 36 + hash(i + 80) * 70, sp: 0.5 + hash(i + 120) * 0.9, w: 0.8 + hash(i + 160) * 1.6 }));
 
+/** Ground pass (world space, under the sprites): the same pressure waves, lying flat on the floor as squashed ellipses that spread from the emitter's feet (gx, gy).
+ *  World canvas only, so a player-emitted Pressure still never touches the HUD.  squash = the world's oblique ground ratio (same as the hit-area zones). */
+export function drawPressureGround(c, s, time, squash = 0.7) {
+  const a0 = prsEnv(s); if (a0 < 0.01) return; const k = s.k ?? 0.7, a = a0 * (0.5 + 0.5 * k), rgb = s.rgb || (s.by === "foe" ? [150, 40, 70] : [170, 190, 230]), R = (s.by === "foe" ? 300 : PRS.radius) * (0.8 + 0.4 * k), gx = s.gx ?? s.x, gy = s.gy ?? s.y;
+  c.save(); c.translate(gx, gy); c.scale(1, squash); c.lineCap = "round";
+  // a dark, heavy patch of floor under the emitter
+  const g = c.createRadialGradient(0, 0, 4, 0, 0, R * 0.55); g.addColorStop(0, `rgba(${s.by === "foe" ? "40,4,22" : "10,12,34"},${(0.42 * a).toFixed(3)})`); g.addColorStop(1, "rgba(0,0,0,0)"); c.fillStyle = g; c.beginPath(); c.arc(0, 0, R * 0.55, 0, 6.2832); c.fill();
+  for (let i = 0; i < 3; i++) { const q = (time * 0.42 + i / 3) % 1, r = Math.max(2, q * R), al = (1 - q) * 0.62 * a; if (al < 0.01) continue;
+    c.strokeStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${al.toFixed(3)})`; c.lineWidth = 3 + 11 * (1 - q); c.beginPath(); c.arc(0, 0, r, 0, 6.2832); c.stroke();
+    c.strokeStyle = `rgba(255,255,255,${(al * 0.35).toFixed(3)})`; c.lineWidth = 1.2; c.beginPath(); c.arc(0, 0, r, 0, 6.2832); c.stroke(); }
+  c.restore();
+}
+
 /** Screen-space pass, drawn after the world, the time-of-day tint and the vignette.  c: the engine context with the dpr transform; (W, H) in CSS px; src = source point in screen px */
 export function drawPressure(c, W, H, s, time, src) {
   const a0 = prsEnv(s); if (a0 < 0.01) return;

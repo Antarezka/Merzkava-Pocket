@@ -20,6 +20,13 @@ export function cult(eco) {
   const f = eco.state.flags, c = (f.cult ||= {}); c.passed ||= 0; c.slots ||= Array(9).fill(null); c.pending ??= null; c.absorb ??= null; c.innate ??= null; c.proof ??= false; if (c.sat == null) c.sat = 100; if (c.autoEat == null) c.autoEat = true; c.lastSat ??= null; return c;
 }
 const heroLv = (eco) => eco.state.flags?.hero?.lv || 1;
+// EXP-cap rule (owner 24/11, D-091 / Q-15): a gate (Awakening, Slot 1, every realm breakthrough) opens only when the hero is at the level cap AND the EXP bar is full ("EXP MAX").
+//   V19 changelog v18 limits MAX EXP to the NEXT breakthroughs; the owner's latest word covers Awakening / Slot 1 too -> followed.  One flag reverses it (Q-15).
+let expBar = (lv) => Math.round(28 * Math.pow(lv, 1.6));   // replaced by data/mobs.js (setExpBar) so the EXP formula lives in one place
+export const setExpBar = (fn) => { expBar = fn; };
+export const REQUIRE_MAX_EXP_AWAKEN = true;
+/** EXP MAX: the banked EXP has reached the bar of the current level */
+export const expMax = (eco) => { const h = eco.state.flags?.hero; return !!h && (h.exp || 0) >= expBar(h.lv || 1); };
 /** realms already broken through (a hero that is simply above a realm - old saves, dev tools - never gets gated behind it) */
 export const passedOf = (eco) => Math.max(cult(eco).passed, realmOf(heroLv(eco)).n - 1);
 /** why EXP can't turn into levels right now: "awaken" (Lv 1, not awakened) | "slot1" (Lv 1, awakened - absorb an Origin into Slot 1 to open Guanghuan Initiate) | "break" (realm cap reached) | null.  Banked EXP is kept, never lost. */
@@ -28,6 +35,8 @@ export function gateOf(eco) {
   const r = realmOf(lv); if (lv >= r.hi && r.n < 9 && passedOf(eco) < r.n) return "break"; return null;
 }
 /** the Guanghuan slot (1-9) an Origin obtained right now would be absorbed into; 0 = no slot is open */
+/** the gate is really OPEN (level cap + EXP MAX).  A gate that exists but is not ready only banks EXP. */
+export function gateReady(eco) { const g = gateOf(eco); if (!g) return false; return g === "break" || REQUIRE_MAX_EXP_AWAKEN ? expMax(eco) : true; }
 export const targetSlot = (eco) => { const g = gateOf(eco); return g === "slot1" ? 1 : g === "break" ? realmOf(heroLv(eco)).n + 1 : 0; };
 /** state of each of the nine slots: "off" (not awakened) | "locked" | "open" (available, empty) | "full" */
 export function slotStates(eco) {
@@ -62,7 +71,7 @@ export function mutateInnateOrigin(innate, rnd = Math.random) {
 }
 export const elementOf = (innate) => ELEMENTS.find((e) => e.id === innate?.element) || ELEMENTS[0];
 export function awaken(eco, routeId, innate) {   // pays, records the innate, issues the Proof Token
-  const c = cult(eco), rt = ROUTES.find((r) => r.id === routeId); if (c.innate) return { ok: false, reason: "done" };
+  const c = cult(eco), rt = ROUTES.find((r) => r.id === routeId); if (c.innate) return { ok: false, reason: "done" }; if (REQUIRE_MAX_EXP_AWAKEN && !expMax(eco)) return { ok: false, reason: "exp" };
   if (rt) { if (eco.wallet() + 1e-9 < rt.silver) return { ok: false, reason: "no_funds" }; eco.state.wallet_xc = r2(eco.state.wallet_xc - rt.silver); eco.ledger?.("service", -rt.silver, rt.name); }
   c.innate = innate; c.proof = true; c.route = routeId; eco.changed?.(); return { ok: true };
 }
@@ -148,7 +157,7 @@ export const upkeepEvery = (eco) => (targetSlot(eco) === 1 ? 360 : SAT.upkeepMin
 export const upkeepsNeeded = (eco) => Math.ceil(absorbMin(eco) / upkeepEvery(eco));
 export const INTERRUPT = { odds: [0.3, 0.4, 0.22, 0.08], from: 0.12, to: 0.9, gap: 0.08 };   // 0 / 1 / 2 / 3 interruptions - never guaranteed
 export function canAbsorb(eco) {
-  const c = cult(eco), g = gateOf(eco); if (c.absorb) return { ok: false, reason: "busy" }; if (g !== "break" && g !== "slot1") return { ok: false, reason: g === "awaken" ? "awaken" : "no_gate" }; if (g === "break" && !c.slots[realmOf(heroLv(eco)).n - 1]) return { ok: false, reason: "prev_slot" }; if (!c.pending) return { ok: false, reason: "no_slot" };
+  const c = cult(eco), g = gateOf(eco); if (c.absorb) return { ok: false, reason: "busy" }; if (g !== "break" && g !== "slot1") return { ok: false, reason: g === "awaken" ? "awaken" : "no_gate" }; if (!gateReady(eco)) return { ok: false, reason: "exp" }; if (g === "break" && !c.slots[realmOf(heroLv(eco)).n - 1]) return { ok: false, reason: "prev_slot" }; if (!c.pending) return { ok: false, reason: "no_slot" };
   if (foodCount(eco) < upkeepsNeeded(eco)) return { ok: false, reason: "food", need: upkeepsNeeded(eco), have: foodCount(eco) }; return { ok: true };
 }
 export function startAbsorb(eco, rnd = Math.random) {

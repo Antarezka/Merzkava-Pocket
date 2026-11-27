@@ -8,7 +8,7 @@ import { buildRig, drawMob } from "./art/mobs.js";
 import { drawMonster, monsterSprite, topOf } from "./art/monsters.js";
 import { zoneById, AREA_NAMES } from "./data/areas.js";
 import { KINDS, tickAuto, useSlot, autoRec } from "./auto.js";
-import { PRS, foeStrength, prsEnv, drawPressure } from "./pressure.js";
+import { PRS, foeStrength, prsEnv, drawPressure, drawPressureGround } from "./pressure.js";
 import { makeTg, inTg, drawTg } from "./telegraph.js";
 
 
@@ -216,23 +216,25 @@ export class Grinder {
   /** red hit area of the monster that is attacking you (ground layer, under the sprites) */
   drawTelegraphs(c) { const m = this.target; if (m?.tg && this.on) drawTg(c, m.tg, this.e.time); }
   get prsFoe() { return !!this.prs && this.prs.by === "foe"; }
-  _prsStart(by, o) { const e = this.e; this.prs = { by, t: 0, dur: o.dur, k: o.k, rgb: o.rgb, x: o.x, y: o.y }; this._pk = 0; if (by === "foe") e.kick?.(2 + 2 * o.k); this._emit(); }
+  _prsStart(by, o) { const e = this.e; this.prs = { by, t: 0, dur: o.dur, k: o.k, rgb: o.rgb, x: o.x, y: o.y, gx: o.gx ?? o.x, gy: o.gy ?? o.y }; this._pk = 0; if (by === "foe") e.kick?.(2 + 2 * o.k); this._emit(); }
   _prsTick(dt) {
     if (this.heroDd > 0) this.heroDd = Math.max(0, this.heroDd - dt); if ((this.cd._foe || 0) > 0) this.cd._foe = Math.max(0, this.cd._foe - dt);
     const s = this.prs; if (!s) return; s.t += dt; if (s.by === "foe") { this._pk -= dt; if (this._pk <= 0) { this._pk = 0.9; this.e.kick?.(0.7 * s.k); } }
     if (s.t > s.dur + PRS.fadeOut) { this.prs = null; this._emit(); }
   }
   drawPressure(c, e) { const s = this.prs; if (!s) return; const E = e || this.e, z = E.zoom; drawPressure(c, E.vw, E.vh, s, E.time, { x: (s.x - E.cam.x) * z, y: (s.y - E.cam.y) * z }); }
+  /** Pressure rings lying flat on the floor around the emitter (ground layer, under the sprites) */
+  drawPressureGround(c) { if (this.prs) drawPressureGround(c, this.prs, this.e.time, 0.7); }
   /** a monster above you bears down on you (called while it fights you) */
   _foePressure(m) {
     if (this.prs || (this.cd._foe || 0) > 0 || m.fear > 0) return; const k = foeStrength(m, this.hero.lv); if (!k) return;
     this.cd._foe = PRS.foe.cd; if (Math.random() > PRS.foe.chance) return;
     const P = this.originPower(), dur = Math.max(PRS.foe.minDur, PRS.foe.dur * (1 - Math.min(0.6, PRS.foe.resist * P)));
-    this.heroDd = dur; this._prsStart("foe", { dur, k, x: m.x, y: m.y - sizeOf(m.sp) * 0.5, rgb: [170, 40, 70] }); this.e.ui.audio?.pressure?.();
+    this.heroDd = dur; this._prsStart("foe", { dur, k, x: m.x, y: m.y - sizeOf(m.sp) * 0.5, gx: m.x, gy: m.y, rgb: [170, 40, 70] }); this.e.ui.audio?.pressure?.();
     this.fx.push({ x: m.x, y: m.y - sizeOf(m.sp) - 6, t: 0, txt: "PRESSURE", col: "#ff9a8a", wide: true }); this.e.ui.toast?.(`${m.sp.name} bears down on you — Defense down!`);
   }
   /** an NPC of higher level / grade presses the player (hidden quests, sparring): npc.pressure = { lv, power } -> same screen effect and Defense debuff as a monster */
-  npcPressure(npc, o = {}) { if (this.prs) return false; const rt = npc.pressure || {}, gap = (rt.lv || 1) - this.hero.lv, k = Math.max(0.35, Math.min(1, 0.5 + 0.08 * gap)), dur = Math.max(PRS.foe.minDur, (o.dur || PRS.foe.dur) * (1 - Math.min(0.6, PRS.foe.resist * this.originPower()))); this.heroDd = dur; this._prsStart("foe", { dur, k, x: npc.x, y: npc.y - 80, rgb: [170, 40, 70] }); this.e.ui.audio?.pressure?.(); return true; }
+  npcPressure(npc, o = {}) { if (this.prs) return false; const rt = npc.pressure || {}, gap = (rt.lv || 1) - this.hero.lv, k = Math.max(0.35, Math.min(1, 0.5 + 0.08 * gap)), dur = Math.max(PRS.foe.minDur, (o.dur || PRS.foe.dur) * (1 - Math.min(0.6, PRS.foe.resist * this.originPower()))); this.heroDd = dur; this._prsStart("foe", { dur, k, x: npc.x, y: npc.y - 80, gx: npc.x, gy: npc.y, rgb: [170, 40, 70] }); this.e.ui.audio?.pressure?.(); return true; }
   /** ATK disc: one immediate basic blow on the current target (same blow as the auto swing; allowed once the swing timer is below ATK_WEAVE of its interval). */
   attackNow() {
     const e = this.e, p = e.player, m = this.target, st = this.st; this.why = "";
@@ -281,7 +283,7 @@ export class Grinder {
       const rt = npc.pressure; if (!rt) return no(`${npc.name} does not react.`);
       if (lv < (rt.lv || 1)) return no(`${npc.name} is beyond your level (Lv ${rt.lv}).`); if (P < (rt.power || 0)) return no(`Your Pressure is too weak for ${npc.name}.`);
       if (qi < need) return no(`Not enough Qi to hold it steady (${Math.ceil(need)}).`);
-      h.qi = qi - need; this.cd._aura = this.cdMax._aura = cdv; this._prsStart("player", { dur: PRS.playerDur, k: Math.min(1, 0.45 + 0.02 * P), rgb, x: npc.x, y: npc.y - 80 });
+      h.qi = qi - need; this.cd._aura = this.cdMax._aura = cdv; this._prsStart("player", { dur: PRS.playerDur, k: Math.min(1, 0.45 + 0.02 * P), rgb, x: npc.x, y: npc.y - 80, gx: npc.x, gy: npc.y });
       e.kick?.(1.2); e.ui.audio?.pressure?.(); e.ui.toast?.(`${npc.name} feels your Pressure.`); e.ui.onPressureNpc?.(npc, { ok: true, power: P, lv }); return true;
     }
     const near = this.mobs.filter((m) => Math.hypot(m.x - p.x, m.y - p.y) <= PRS.radius); if (!near.length) return no(this.on ? "Nothing close enough to press." : "Nothing to press — start AUTO so monsters gather first.");
