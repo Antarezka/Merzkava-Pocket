@@ -275,3 +275,4 @@
 /* overlay layer never blocks the HUD: only the open sheet / dialogue / rite / mini-game itself takes taps */
 .gm-layer{pointer-events:none!important}.gm-layer>*{pointer-events:auto}.gm-layer>.gm-hidden{pointer-events:none}
 /* ---- v6: Qi bar + Aura Repulsion button */
+

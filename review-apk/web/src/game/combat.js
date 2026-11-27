@@ -8,6 +8,8 @@ import { buildRig, drawMob } from "./art/mobs.js";
 import { drawMonster, monsterSprite, topOf } from "./art/monsters.js";
 import { zoneById, AREA_NAMES } from "./data/areas.js";
 import { KINDS, tickAuto, useSlot, autoRec } from "./auto.js";
+import { PRS, foeStrength, prsEnv, drawPressure } from "./pressure.js";
+import { makeTg, inTg, drawTg } from "./telegraph.js";
 
 
 // ---- HP bar drawing (world space) -------------------------------------------------------------------------------------------------
@@ -77,11 +79,14 @@ const SKFX = {
 };
 
 const REACH = 54, MOB_SWING = 1.7;
+const hexRgb = (hx) => { const n = parseInt(String(hx || "#aabee6").slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+// Tunable defaults (RQ — not canon; V15/V19 define no Dash): shared by all dash inputs (Approach button, Retreat button, manual "+" destination)
+const DASH = { cd: 3, qi: 6, dur: 0.16, stopAt: REACH * 0.8, retreat: 150, maxMove: 300, maxRange: 360, minMove: 24 }, ATK_WEAVE = 0.5;   // ATK button: allowed once the auto swing timer is below this fraction of the swing interval
 export class Grinder {
   constructor(engine) {
     this.e = engine; this.on = false; this.mobs = []; this.fx = []; this.status = "off"; this.target = null; this.atkT = 0; this.repathT = 0; this.respawn = []; this.dying = []; this.rigs = new Map();
     this.retreats = 0; this.session = { kills: 0, exp: 0, xc: 0 }; this.listeners = new Set(); this.lootWarn = 0; this.restLabel = "";
-    this.cd = {}; this.cdMax = {}; this.buffs = []; this.chant = null; this._st = null; this._stT = -1;
+    this.cd = {}; this.cdMax = {}; this.buffs = []; this.chant = null; this._st = null; this._stT = -1; this.prs = null; this.heroDd = 0; this._pk = 0;
   }
   get eco() { return this.e.eco; }
   get hero() { return getHero(this.eco); }
@@ -106,7 +111,7 @@ export class Grinder {
   clearMobs() { for (const m of this.mobs) this.fx.push({ x: m.x, y: m.y - 20, t: 0, txt: "✦", col: "#fff4cf", puff: true }); this.mobs = []; this.dying = []; this.respawn = []; this.target = null; }
 
   // ---------------------------------------------------------------- spawning
-  _rig(sp) { const k = sp.id; if (!this.rigs.has(k)) this.rigs.set(k, buildRig(sp.kind, sp.tint, TIER_SIZE[sp.tier], sp.tier)); return this.rigs.get(k); }
+  _rig(sp) { const k = sp.id; if (!this.rigs.has(k)) { const a = ART[sp.art] || {}; this.rigs.set(k, buildRig(sp.kind || a.kind || "slime", sp.tint || a.tint || "#9a9aa8", TIER_SIZE[sp.tier], sp.tier)); } return this.rigs.get(k); }   // fallback puppet while the portrait loads: kind/tint live in ART[sp.art]
   _spot() {
     const e = this.e, w = e.world, T = w.tile, p = e.player, zoned = !w.home, en = w.entries?.s;
     for (let i = 0; i < 80; i++) {
@@ -130,7 +135,9 @@ export class Grinder {
     const T = this.e.time, p = this.e.player, h = this.hero, st = this.st;
     for (const k in this.cd) this.cd[k] = Math.max(0, this.cd[k] - dt); this.recover = Math.max(0, (this.recover || 0) - dt); h.qi = Math.min(st.qiCap, (h.qi ?? st.qiCap) + st.qiRegen * dt);   // Qi regenerates all the time; recovery = the pause after a skill this.buffs = this.buffs.filter((b) => b.until > T);
     if (st.regen > 0) h.hp = Math.min(st.maxHp, h.hp + st.maxHp * st.regen / 100 * dt); for (const b of this.buffs) if (b.regen) h.hp = Math.min(st.maxHp, h.hp + st.maxHp * b.regen / 100 * dt);
-    p.lunge = Math.max(0, (p.lunge || 0) - dt * 5);
+    p.lunge = Math.max(0, (p.lunge || 0) - dt * 5); this.dashCd = Math.max(0, (this.dashCd || 0) - dt);
+    if (this.dashTw) { const d = this.dashTw; d.t += dt; const k = Math.min(1, d.t / d.dur), q = 1 - (1 - k) * (1 - k); p.x = d.x0 + (d.x1 - d.x0) * q; p.y = d.y0 + (d.y1 - d.y0) * q; p.path = []; p.moving = false; if (k >= 1) this.dashTw = null; }
+    this._prsTick(dt);
     if (!this.on) { if (h.hp < st.maxHp) { h.hp = Math.min(st.maxHp, h.hp + st.maxHp * 0.012 * dt); } return; }
     // Automation (AUTOMATION menu): quick slots drink / eat by themselves while hunting; optional "stop when the bag is full"
     this._at = (this._at || 0) + dt; if (this._at >= 0.4) { this._acd ||= {}; tickAuto(this.eco, this._acd, this._at, (k, r) => this._autoUsed(k, r)); this._at = 0; }
@@ -139,7 +146,7 @@ export class Grinder {
     for (const r of this.respawn) r.t -= dt; const due = this.respawn.filter((r) => r.t <= 0); if (due.length) { this.respawn = this.respawn.filter((r) => r.t > 0); for (const r of due) this._spawn(r.sp); }
     // mob idle wander
     for (const m of this.mobs) {
-      if (m.prov > 0) m.prov -= dt;
+      if (m.prov > 0) m.prov -= dt; if (m.dd > 0) m.dd -= dt; if (m.tg && m !== this.target) m.tg = null;   // a wind-up only lives on the monster that is fighting you
       if (m.fear > 0) { m.fear -= dt; const ax = m.x - p.x, ay = m.y - p.y, L = Math.hypot(ax, ay) || 1, T0 = this.e.world.tile, nx = m.x + ax / L * 56 * dt, ny = m.y + ay / L * 40 * dt; if (Math.hypot(nx - m.hx, ny - m.hy) < 320 && this.e.walkable(Math.floor(nx / T0), Math.floor(ny / T0))) { m.x = nx; m.y = ny; } m.face = ax > 0 ? 1 : -1; m.mv += (1 - m.mv) * Math.min(1, dt * 6); m.t += dt; m.born = Math.min(1, m.born + dt * 2.2); m.lag = Math.max(m.hp, m.lag - m.max * 0.7 * dt); m.flash = Math.max(0, m.flash - dt * 4); continue; }
       m.t += dt; m.flash = Math.max(0, m.flash - dt * 4); m.born = Math.min(1, m.born + dt * 2.2); m.lag = Math.max(m.hp, m.lag - m.max * 0.7 * dt);
       if (m === this.target && this.status === "fight") { m.mv += (0 - m.mv) * Math.min(1, dt * 8); continue; }
@@ -162,48 +169,133 @@ export class Grinder {
     }
     const m = this.target, dx = m.x - p.x, dy = m.y - p.y, d = Math.hypot(dx, dy);
     if (d > REACH) {
+      if (m.tg && this._tgStep(m, dt, false)) return;   // a wind-up already under way still lands (or is dodged) even if you stepped out of reach
       this.status = "seek"; this.repathT -= dt; if (this.repathT <= 0 || !p.path.length) { this.repathT = 0.6; const T = this.e.world.tile; const path = this.e.findPath(p.x, p.y, Math.floor(m.x / T), Math.floor(m.y / T)); if (path) p.path = path.filter((n, i) => i < path.length - 1 || Math.hypot(n.x - m.x, n.y - m.y) > REACH * 0.6); else { m.hx = m.x = p.x + 200 * (Math.random() - 0.5); this.target = null; } }
       return;
     }
     // in reach: fight
     p.path = []; p.moving = false; this.status = "fight"; p.dir = this.e.dirFrom(dx, dy); this.atkT -= dt; m.atkT -= dt; m.face = dx < 0 ? 1 : -1;
     if (cult(this.eco).autoAura !== false && this.pressureReady()) this.pressure(false);
+    this._foePressure(m);
     if (this.chant) { this.chant.t += dt; if (this.chant.t >= this.chant.dur) { const id = this.chant.id; this.chant = null; this._fire(id); if (m.hp <= 0 || !this.mobs.includes(m)) return; } }
     else if (skillRec(this.eco).auto && !(this.recover > 0) && this._autoCast(m, st)) { if (m.hp <= 0 || !this.mobs.includes(m)) return; }
-    if (this.atkT <= 0 && !this.chant && !(this.recover > 0)) { this.atkT = st.speed; const r = heroHit(st, m.sp.tier); if (this._hit(m, 1, r.dmg, r.crit)) return; }
-    if (m.fear > 0) m.atkT = Math.max(m.atkT, 0.4);   // a cowed monster does not strike back
-    else if (m.atkT <= 0) {
-      m.atkT = MOB_SWING * (m.prov > 0 ? 0.8 : 1); m.swingAt = this.e.time;
-      if (Math.random() * 100 < st.evade) this.fx.push({ x: p.x, y: p.y - 130, t: 0, txt: "Miss", col: "#bfe3d0" });
-      else { const dmg = Math.round(mobHit(m.sp, m.lv, st.def) * (m.prov > 0 ? 1.35 : 1)); h.hp -= dmg; this.e.kick?.(Math.min(6, 2 + 8 * dmg / st.maxHp)); this.fx.push({ x: p.x, y: p.y - 130, t: 0, txt: "-" + dmg, col: "#ff9a8a" }); if (h.hp <= 0) return this._faint(); }
-    }
+    if (this.atkT <= 0 && !this.chant && !(this.recover > 0)) { this.atkT = st.speed; const r = heroHit(st, m.sp.tier); this.tapHook?.(); if (this._hit(m, 1, r.dmg, r.crit)) return; }
+    if (this._tgStep(m, dt, true)) return;   // wind-up -> the blow (red hit area, telegraph.js)
+  }
+  /** a monster's attack: wind-up (the red hit area appears where the blow will land) -> the blow lands only if the player is still inside it.  start = may a new wind-up begin (only while in reach).  true = the hero fainted */
+  _tgStep(m, dt, start) {
+    const p = this.e.player, h = this.hero, st = this.st;
+    if (m.fear > 0) { m.atkT = Math.max(m.atkT, 0.4); m.tg = null; return false; }   // a cowed monster does not strike back
+    if (!m.tg && start && m.atkT <= 0) m.tg = makeTg(m, p.x, p.y, ART[m.sp.art]?.kind, sizeOf(m.sp));
+    if (!m.tg) return false; m.tg.t += dt; if (m.tg.t < m.tg.dur) return false;
+    const z = m.tg; m.tg = null; m.atkT = Math.max(0.3, MOB_SWING * (m.prov > 0 ? 0.8 : 1) - z.dur); m.swingAt = this.e.time;
+    if (!inTg(z, p.x, p.y)) { this.fx.push({ x: p.x, y: p.y - 130, t: 0, txt: "Dodged", col: "#bfe3d0" }); return false; }
+    if (Math.random() * 100 < st.evade) { this.fx.push({ x: p.x, y: p.y - 130, t: 0, txt: "Miss", col: "#bfe3d0" }); return false; }
+    const dmg = Math.round(mobHit(m.sp, m.lv, st.def * (this.heroDd > 0 ? 1 - PRS.foe.defDown : 1)) * (m.prov > 0 ? 1.35 : 1)); h.hp -= dmg; this.e.kick?.(Math.min(6, 2 + 8 * dmg / st.maxHp)); this.fx.push({ x: p.x, y: p.y - 130, t: 0, txt: "-" + dmg, col: "#ff9a8a" });
+    if (h.hp <= 0) { this._faint(); return true; } return false;
   }
   /** one blow on mob m; returns true when it killed it */
   _hit(m, k, base, crit, deadly) {
-    const p = this.e.player, dmg = Math.max(1, Math.round(base * k * (m.fear > 0 ? 1.15 : 1))); m.hp -= dmg; m.flash = 1; m.hitAt = this.e.time; p.lunge = 1;
+    const p = this.e.player, dmg = Math.max(1, Math.round(base * k * (m.dd > 0 ? 1 + PRS.defDown : 1))); m.hp -= dmg; m.flash = 1; m.hitAt = this.e.time; p.lunge = 1;
     this.fx.push({ x: m.x + (Math.random() - 0.5) * 16, y: m.y - sizeOf(m.sp) * 0.8, t: 0, txt: String(dmg), col: crit ? "#ffd27a" : "#fff4cf", big: !!crit, dk: deadly ? "deadly" : crit ? "crit" : "n" }); this.e.ui.audio?.thud?.(); this.e.kick?.(deadly ? 5 : crit ? 3 : Math.min(2.2, 0.9 + 3 * dmg / (this.st.maxHp + 1)) * (k > 1.6 ? 1.5 : 1));
     if (m.hp <= 0) { this._kill(m); return true; } return false;
   }
   // ---------------------------------------------------------------- skills (4 quick slots; see data/skills.js)
-  // ---------------------------------------------------------------- Origin Surge: the Guanghuan's aura intimidates weaker monsters
-  //   P = sum over bound slots of grade x (0.6 + quality / 100)      (one grade-1 Origin ~ 1, a full crown of high-grade Origins ~ 40)
-  //   monster level below yours (gap d >= 1):  cowed with p = min(97%, 45% + 7% x d + 1.5% x P) for 4 + d/2 s (max 12 s): flees, cannot strike back, takes +15% damage
-  //   same level:                              small chance to flee (6% + 0.4% x P, max 25%, 3.5 s) - or to be PROVOKED instead (12% - 0.3% x P, min 3%): +35% damage, +20% swing speed for 8 s
-  //   higher level, bosses and sub bosses:     unaffected.   Cooldown 30 s - 0.4 x P (max -12 s).  Auto-fires when a fight starts (setting in the Character menu) or from the HUD button.
+  // ---------------------------------------------------------------- Pressure (rules + tunables in pressure.js; a screen-space effect, not an aura)
+  //   P = Origin power = sum over bound slots of grade x (0.6 + quality / 100)      (one grade-1 Origin ~ 1, a full crown of high-grade Origins ~ 40)
+  //   FIELD (monsters around you): every monster in range is pressed. Level below yours (gap d >= 1): automatic DEFENSE DEBUFF (+15 % damage taken, 6 s + d/2) and cowed with
+  //     p = min(97%, 45% + 7% x d + 1.5% x P) for 4 + d/2 s (flees, cannot strike back).  Same level: small chance to flee (6% + 0.4% x P, max 25%) or to be PROVOKED instead (+35% damage, +20% swing speed, 8 s).
+  //     Higher level, sub bosses and bosses: unaffected.
+  //   VILLAGE / TOWN: directed at ONE selected NPC (tap the NPC first).  Requirements: your level >= theirs, your Origin power >= theirs, and control (20 % of your Qi).  NPCs carry optional
+  //     `pressure: { lv, power, hidden?, sparring? }` (data/npcs.js); an NPC without that record does not react (no cost).  Result goes to ui.onPressureNpc(npc, res) -> hidden quests / sparring.
+  //   FOE -> PLAYER: a monster well above you (pressure.js foeStrength) may bear down on you at the start of a fight: same screen effect + the HP/Qi plate, skill buttons and ATK button react,
+  //     and you take its blows with -20 % Defense while it lasts (shorter with more Origin power).
+  //   Cost: 10 % of the Qi cap (field) / 20 % (town); cooldown 30 s - 0.4 x P (never below 18 s).  Auto fires the field Pressure when a fight starts (setting in the Character menu) or from the HUD button.
   originPower() { const c = this.eco.state.flags?.cult; let p = 0; for (const r of c?.slots || []) if (r) p += (r.tier + 1) * (0.6 + r.quality / 100); return p; }
-  pressureReady() { return this.on && this.originPower() > 0 && !((this.cd._aura || 0) > 0) && this.mobs.some((m) => m.sp.tier === "mob"); }
+  pressureReady() { return !this.prs && this.originPower() > 0 && !((this.cd._aura || 0) > 0) && (this.hero.qi ?? this.st.qiCap) >= this.st.qiCap * PRS.qiPct / 100 && this.mobs.some((m) => m.sp.tier === "mob" && Math.hypot(m.x - this.e.player.x, m.y - this.e.player.y) <= PRS.radius && this.hero.lv >= m.lv); }
+  /** red hit area of the monster that is attacking you (ground layer, under the sprites) */
+  drawTelegraphs(c) { const m = this.target; if (m?.tg && this.on) drawTg(c, m.tg, this.e.time); }
+  get prsFoe() { return !!this.prs && this.prs.by === "foe"; }
+  _prsStart(by, o) { const e = this.e; this.prs = { by, t: 0, dur: o.dur, k: o.k, rgb: o.rgb, x: o.x, y: o.y }; this._pk = 0; if (by === "foe") e.kick?.(2 + 2 * o.k); this._emit(); }
+  _prsTick(dt) {
+    if (this.heroDd > 0) this.heroDd = Math.max(0, this.heroDd - dt); if ((this.cd._foe || 0) > 0) this.cd._foe = Math.max(0, this.cd._foe - dt);
+    const s = this.prs; if (!s) return; s.t += dt; if (s.by === "foe") { this._pk -= dt; if (this._pk <= 0) { this._pk = 0.9; this.e.kick?.(0.7 * s.k); } }
+    if (s.t > s.dur + PRS.fadeOut) { this.prs = null; this._emit(); }
+  }
+  drawPressure(c, e) { const s = this.prs; if (!s) return; const E = e || this.e, z = E.zoom; drawPressure(c, E.vw, E.vh, s, E.time, { x: (s.x - E.cam.x) * z, y: (s.y - E.cam.y) * z }); }
+  /** a monster above you bears down on you (called while it fights you) */
+  _foePressure(m) {
+    if (this.prs || (this.cd._foe || 0) > 0 || m.fear > 0) return; const k = foeStrength(m, this.hero.lv); if (!k) return;
+    this.cd._foe = PRS.foe.cd; if (Math.random() > PRS.foe.chance) return;
+    const P = this.originPower(), dur = Math.max(PRS.foe.minDur, PRS.foe.dur * (1 - Math.min(0.6, PRS.foe.resist * P)));
+    this.heroDd = dur; this._prsStart("foe", { dur, k, x: m.x, y: m.y - sizeOf(m.sp) * 0.5, rgb: [170, 40, 70] }); this.e.ui.audio?.pressure?.();
+    this.fx.push({ x: m.x, y: m.y - sizeOf(m.sp) - 6, t: 0, txt: "PRESSURE", col: "#ff9a8a", wide: true }); this.e.ui.toast?.(`${m.sp.name} bears down on you — Defense down!`);
+  }
+  /** an NPC of higher level / grade presses the player (hidden quests, sparring): npc.pressure = { lv, power } -> same screen effect and Defense debuff as a monster */
+  npcPressure(npc, o = {}) { if (this.prs) return false; const rt = npc.pressure || {}, gap = (rt.lv || 1) - this.hero.lv, k = Math.max(0.35, Math.min(1, 0.5 + 0.08 * gap)), dur = Math.max(PRS.foe.minDur, (o.dur || PRS.foe.dur) * (1 - Math.min(0.6, PRS.foe.resist * this.originPower()))); this.heroDd = dur; this._prsStart("foe", { dur, k, x: npc.x, y: npc.y - 80, rgb: [170, 40, 70] }); this.e.ui.audio?.pressure?.(); return true; }
+  /** ATK disc: one immediate basic blow on the current target (same blow as the auto swing; allowed once the swing timer is below ATK_WEAVE of its interval). */
+  attackNow() {
+    const e = this.e, p = e.player, m = this.target, st = this.st; this.why = "";
+    if (!this.on) { this.why = "Start Auto-grind first."; return false; }
+    if (!m || !this.mobs.includes(m)) { this.why = "No target yet."; return false; }
+    if (e.busy || this.chant || (this.recover || 0) > 0) return false;
+    if (Math.hypot(m.x - p.x, m.y - p.y) > REACH + 14) { this.why = "Move closer to a target first."; return false; }
+    if (this.atkT > st.speed * ATK_WEAVE) return false;
+    this.atkT = st.speed; p.dir = e.dirFrom(m.x - p.x, m.y - p.y); const r = heroHit(st, m.sp.tier); this.tapHook?.(); this._hit(m, 1, r.dmg, r.crit); this._emit(); return true;
+  }
+  /** Target-based dash (owner paste 23/11: three inputs, ONE rule set). kind: "approach" (toward the target) | "retreat" (away from it) | "to" (manual: the double-tapped "+" point).
+   *  The input only chooses the target / destination; cooldown, Qi, HP, range, walkability and "busy" checks below are shared by all three and are never bypassed.
+   *  Target = dest || current hunting target || nearest monster || the last object / NPC the player picked (engine.pick).  hitR = future hit-area radius, 0 until a hit area exists (the destination
+   *  is computed from target position + hitR, so the Hit Area system can plug in later).  No AGI / END / CDR / Recovery effect is applied (V15/V19 define none; owner: do not invent). */
+  dash(kind, dest) {
+    const e = this.e, p = e.player, h = this.hero, st = this.st; this.why = "";
+    if (e.busy || this.chant || this.dashTw) return false;
+    if ((this.dashCd || 0) > 0) { this.why = `Dash ready in ${Math.ceil(this.dashCd)}s.`; return false; }
+    if (h.hp <= st.maxHp * 0.08) { this.why = "Too wounded to dash."; return false; }
+    let t = dest || (this.on ? this.target : null); if (!t && this.on) { let bd = 1e9; for (const m of this.mobs) { const d = Math.hypot(m.x - p.x, m.y - p.y); if (d < bd) { bd = d; t = m; } } }
+    if (!t && e.pick && performance.now() - e.pick.at < 20000) t = e.pick;      // objects / NPCs: the last one the player tapped
+    if (!t) { this.why = kind === "to" ? "Tap a spot twice to dash there." : "No target to dash by — start Auto or tap an NPC / object first."; return false; }
+    const dx = t.x - p.x, dy = t.y - p.y, d = Math.hypot(dx, dy) || 1, hr = t.hitR || 0; if (d > DASH.maxRange) { this.why = "Target is too far."; return false; }
+    const ux = dx / d, uy = dy / d; let move = kind === "approach" ? Math.min(DASH.maxMove, d - (DASH.stopAt + hr)) : kind === "to" ? Math.min(DASH.maxMove, d) : DASH.retreat;
+    if (kind !== "retreat" && move < DASH.minMove) { this.why = kind === "to" ? "That spot is too close to dash to." : "Already within reach."; return false; }
+    const s = kind === "retreat" ? -1 : 1, T0 = e.world.tile; let ok = 0; for (let L = 8; L <= move; L += 8) { if (!e.walkable(Math.floor((p.x + s * ux * L) / T0), Math.floor((p.y + s * uy * L) / T0))) break; ok = L; }
+    if (ok < DASH.minMove) { this.why = "Path blocked."; return false; }
+    if ((h.qi ?? st.qiCap) < DASH.qi) { this.why = `Not enough Qi (${DASH.qi}).`; return false; }
+    h.qi = (h.qi ?? st.qiCap) - DASH.qi; this.dashCd = DASH.cd; p.path = []; p.moving = false; p.dir = e.dirFrom(dx, dy);
+    this.dashTw = { x0: p.x, y0: p.y, x1: p.x + s * ux * ok, y1: p.y + s * uy * ok, t: 0, dur: DASH.dur }; this.fx.push({ kind: "dash", x: this.dashTw.x1, y: this.dashTw.y1, px: p.x, py: p.y, t: 0, col: "170,230,255" }); if (kind === "to") e.markers.push({ x: dest.x, y: dest.y, t: 0, plus: true }); e.kick?.(1.2); this._emit(); return true;
+  }
+  /** Pressure from the HUD button / auto: FIELD = every monster in range; village / town = ONE selected NPC (see the rules above).  Returns true when it was used. */
   pressure(manual) {
-    const e = this.e, p = e.player, P = this.originPower(), lv = this.hero.lv; if (P <= 0) { if (manual) e.ui.toast?.("Absorb an Origin to use Origin Surge."); return false; }
-    if (!this.on) { if (manual) e.ui.toast?.("Origin Surge works on monsters — start Auto-grind first."); return false; } if ((this.cd._aura || 0) > 0) { if (manual) e.ui.toast?.(`Origin Surge — ${Math.ceil(this.cd._aura)}s`); return false; }
-    this.cd._aura = this.cdMax._aura = 30 - Math.min(12, 0.4 * P); let cowed = 0, riled = 0;
-    for (const m of this.mobs) { if (Math.hypot(m.x - p.x, m.y - p.y) > 340) continue; const say = (t, col) => this.fx.push({ x: m.x, y: m.y - sizeOf(m.sp) - 6, t: 0, txt: t, col, wide: true });
+    const e = this.e, p = e.player, h = this.hero, st = this.st, P = this.originPower(), lv = h.lv; this.why = "";
+    const no = (t) => { this.why = t; if (manual) e.ui.toast?.(t); return false; };
+    if (P <= 0) return no("Absorb an Origin to use Pressure."); if (e.busy || this.chant) return false;
+    if (this.prs) return no("Pressure is already in the air.");   // one Pressure effect at a time (a foe's and yours never overlap)
+    if ((this.cd._aura || 0) > 0) return no(`Pressure — ready in ${Math.ceil(this.cd._aura)}s`);
+    const town = !zoneById(e.areaId) && !this.mobs.length, qi = h.qi ?? st.qiCap, need = st.qiCap * (town ? PRS.townQiPct : PRS.qiPct) / 100;
+    const cdv = Math.max(PRS.cdMin, PRS.cd - 0.4 * P), cu = this.eco.state.flags.cult, rgb = cu?.innate ? hexRgb(elementOf(cu.innate).col) : [170, 190, 230];
+    if (town) {   // ---- ONE selected target (a tapped NPC, else the nearest NPC in range)
+      const pk = e.pick && performance.now() - e.pick.at < 20000 ? e.pick.npc : null; let npc = pk || null, bd = PRS.townRange;
+      if (!npc) for (const n of e.world.npcs || []) { const d = Math.hypot(n.x - p.x, n.y - p.y); if (n.x != null && d < bd) { bd = d; npc = n; } }
+      if (!npc) return no("Tap an NPC first — Pressure is aimed at one person here.");
+      if (Math.hypot(npc.x - p.x, npc.y - p.y) > PRS.townRange) return no(`${npc.name} is too far away.`);
+      const rt = npc.pressure; if (!rt) return no(`${npc.name} does not react.`);
+      if (lv < (rt.lv || 1)) return no(`${npc.name} is beyond your level (Lv ${rt.lv}).`); if (P < (rt.power || 0)) return no(`Your Pressure is too weak for ${npc.name}.`);
+      if (qi < need) return no(`Not enough Qi to hold it steady (${Math.ceil(need)}).`);
+      h.qi = qi - need; this.cd._aura = this.cdMax._aura = cdv; this._prsStart("player", { dur: PRS.playerDur, k: Math.min(1, 0.45 + 0.02 * P), rgb, x: npc.x, y: npc.y - 80 });
+      e.kick?.(1.2); e.ui.audio?.pressure?.(); e.ui.toast?.(`${npc.name} feels your Pressure.`); e.ui.onPressureNpc?.(npc, { ok: true, power: P, lv }); return true;
+    }
+    const near = this.mobs.filter((m) => Math.hypot(m.x - p.x, m.y - p.y) <= PRS.radius); if (!near.length) return no(this.on ? "Nothing close enough to press." : "Nothing to press — start AUTO so monsters gather first.");
+    if (qi < need) return no(`Not enough Qi (${Math.ceil(need)}).`);
+    h.qi = qi - need; this.cd._aura = this.cdMax._aura = cdv; let cowed = 0, riled = 0, weak = 0;
+    for (const m of near) { const say = (t, col) => this.fx.push({ x: m.x, y: m.y - sizeOf(m.sp) - 6, t: 0, txt: t, col, wide: true });
       if (m.sp.tier !== "mob") { say("Unshaken", "#c9c3d6"); continue; } const d = lv - m.lv;
-      if (d >= 1) { if (Math.random() < Math.min(0.97, 0.45 + 0.07 * d + 0.015 * P)) { m.fear = Math.min(12, 4 + d / 2); cowed++; say("COWED", "#9fd8ff"); } else say("Unmoved", "#c9c3d6"); }
+      if (d >= 1) { m.dd = Math.min(12, PRS.defDur + d / 2); weak++;   // automatic Defense debuff on every weaker target
+        if (Math.random() < Math.min(0.97, 0.45 + 0.07 * d + 0.015 * P)) { m.fear = Math.min(12, 4 + d / 2); cowed++; say("COWED", "#9fd8ff"); } else say("Weakened", "#c9c3d6"); }
       else if (d === 0) { const r = Math.random(), pf = Math.min(0.25, 0.06 + 0.004 * P), pt = Math.max(0.03, 0.12 - 0.003 * P); if (r < pf) { m.fear = 3.5; cowed++; say("FLEES", "#9fd8ff"); } else if (r < pf + pt) { m.prov = 8; riled++; say("PROVOKED!", "#ff6a5a"); } }
       else say("Unfazed", "#c9c3d6"); }
-    const cu = this.eco.state.flags.cult, cols = cu?.innate ? [elementOf(cu.innate).col, "#ffffff"] : []; e.originFlash = e.time; e.kick?.(2.5);
-    this.fx.push({ kind: "shock", x: p.x, y: p.y, t: 0, cols: cols.length ? cols : ["#ffffff"], R: 340 }); e.ui.audio?.ok?.();
-    e.ui.toast?.(cowed || riled ? `Origin Surge — ${cowed} cowed${riled ? `, ${riled} provoked!` : ""}` : "Origin Surge — nothing stirs."); this._emit(); return true;
+    const cols = cu?.innate ? [elementOf(cu.innate).col, "#ffffff"] : []; e.originFlash = e.time; e.kick?.(2.5);
+    this.fx.push({ kind: "shock", x: p.x, y: p.y, t: 0, cols: cols.length ? cols : ["#ffffff"], R: PRS.radius }); this._prsStart("player", { dur: PRS.playerDur, k: Math.min(1, 0.45 + 0.02 * P), rgb, x: p.x, y: p.y }); e.ui.audio?.pressure?.();
+    e.ui.toast?.(weak || cowed || riled ? `Pressure — ${weak} weakened, ${cowed} cowed${riled ? `, ${riled} provoked!` : ""}` : "Pressure — nothing stirs."); this._emit(); return true;
   }
   /** Origin Devourer: an Origin Beast that fell may yield its Origin.  Forced Extraction (can fail) or Voluntary Surrender (always works).  On Auto the technique is used without interrupting the hunt. */
   async _extractOffer(offer, m) {

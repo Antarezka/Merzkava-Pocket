@@ -12,7 +12,7 @@ export const KINDS = [{ id: "hp", label: "HP", full: "HP potion", col: "#ff5a5a"
 const CD = { hp: 6, qi: 8, meal: 15 };                      // seconds between automatic uses of the same kind
 
 export function autoRec(eco) {
-  const a = (eco.state.flags.auto ||= {}); a.slots ||= { hp: null, qi: null, meal: null }; a.th ||= { hp: 45, qi: 25, meal: 30 }; a.refill ??= true; a.prio ||= "low"; a.reserve ??= 6; a.stopFull ??= false; return a;
+  const a = (eco.state.flags.auto ||= {}); a.slots ||= { hp: null, qi: null, meal: null }; a.th ||= { hp: 45, qi: 25, meal: 30 }; a.refill ??= true; a.prio ||= "low"; a.reserve ??= 6; a.stopFull ??= false; a.on ??= true; a.sel ||= "hp"; return a;
 }
 export const effectOf = (item, kind) => (kind === "hp" ? item.effect?.hp || 0 : kind === "qi" ? item.effect?.qi || 0 : item.category === "food" ? satOf(item) : 0);
 export function describeItem(item, kind) { const e = effectOf(item, kind); return kind === "meal" ? `+${e} Satiety` : kind === "hp" ? `+${Math.round(e * 100)}% HP` : `+${Math.round(e * 100)}% Qi`; }
@@ -39,6 +39,7 @@ export function useSlot(eco, kind) {
 /** the automatic part: called a few times a second while the bot is hunting.  cd = per-kind countdown seconds (owned by the caller) */
 export function tickAuto(eco, cd, dt, notify) {
   const a = autoRec(eco), hero = getHero(eco), st = statsOf(eco), c = cult(eco);
+  if (a.on === false) { for (const k of KINDS) cd[k.id] = Math.max(0, (cd[k.id] || 0) - dt); return; }      // master switch: the HUD's Auto Consumption connector
   for (const k of KINDS) {
     cd[k.id] = Math.max(0, (cd[k.id] || 0) - dt); if (cd[k.id] > 0) continue;
     const pct = k.id === "hp" ? hero.hp / st.maxHp * 100 : k.id === "qi" ? (hero.qi ?? st.qiCap) / st.qiCap * 100 : c.sat; if (pct >= a.th[k.id]) continue;
@@ -56,10 +57,14 @@ export function installAutomation({ api, h, open, audio, eco, getEngine, cat }) 
   const row = (t, s, c) => h("div", { class: "gs-row" }, h("div", null, h("b", null, t), s ? h("small", null, s) : null), c);
   api.autoDraw = () => { const out = drawSlots(eco); const e = getEngine(); if (out.length) { audio.ok?.(); api.toast("Auto Draw — " + out.map((o) => `${KINDS.find((k) => k.id === o.kind).label}: ${o.item.name} ×${Math.floor(o.qty)}`).join(" · ")); e?.grind?.drawBurst?.(); } else { audio.no?.(); const empty = KINDS.some((k) => { const s = slotInfo(eco, k.id); return !s.item || s.qty < 1; }); api.toast(empty ? "Nothing in your bag fits the empty slots." : "All quick slots are stocked."); } api.frame?.(); return out; };
   api.autoUse = (kind) => { const g = getEngine()?.grind; const r = g ? g.useItem(kind, true) : useSlot(eco, kind); if (!r.ok) { audio.no?.(); api.toast(r.reason === "empty" ? (autoRec(eco).refill ? "Nothing left to draw from your bag." : "Slot is empty — tap AUTO DRAW.") : r.reason === "full" ? "Already full." : "Can't use that now."); } api.frame?.(); return r; };
+  /** HUD "Auto Consumption" connector: master switch for every quick slot (the thresholds/items are kept) */
+  api.autoMaster = (v) => { const a = autoRec(eco); a.on = v === undefined ? !a.on : !!v; eco.changed?.(); (a.on ? audio.ok : audio.tap)?.(); api.toast(a.on ? "Auto Consumption on — quick slots are used by themselves while hunting." : "Auto Consumption off — use items yourself."); api.frame?.(); return a.on; };
+  /** HUD "Item Consumption" socket: which quick slot the circle shows / uses (HP → Qi → Meal) */
+  api.autoCycle = () => { const a = autoRec(eco), i = KINDS.findIndex((k) => k.id === a.sel); a.sel = KINDS[(i + 1) % KINDS.length].id; eco.changed?.(); audio.tap?.(); api.frame?.(); return a.sel; };
   api.openAuto = () => open("AUTOMATION", { sub: "", tabs: [["slots", "Quick slots"], ["rules", "Bot rules"]], render(tab, redraw, subEl) {
     const a = autoRec(eco); subEl.textContent = a.refill ? "Auto-refill on" : "Auto-refill off";
     if (tab === "rules") return rules(a, redraw);
-    const out = [h("p", { class: "gc-note" }, "While AUTO is hunting, each quick slot is used by itself when its stat drops below the line you set. Pick what goes in a slot, or let AUTO DRAW fill empty slots from your bag.")];
+    const out = [row("Auto Consumption", "Master switch — the upper circle above the AUTO tag", toggle(() => a.on, (v) => { a.on = v; })), h("p", { class: "gc-note" }, "While AUTO is hunting, each quick slot is used by itself when its stat drops below the line you set. Pick what goes in a slot, or let AUTO DRAW fill empty slots from your bag.")];
     for (const k of KINDS) {
       const cur = slotInfo(eco, k.id), low = !cur.item || cur.qty < 1, list = pick === k.id ? candidates(eco, k.id) : null;
       out.push(h("div", { class: "gp-card au-slot", style: `--c:${k.col}` }, h("div", { class: "au-slot-h" }, h("span", { class: "au-ico", html: uiIcon(k.ic) }), h("div", null, h("b", null, k.full), h("small", null, cur.item ? `${cur.item.name} ×${cur.qty} · ${describeItem(cur.item, k.id)}` : "Empty slot")), h("em", { class: low ? "low" : "" }, cur.item ? "×" + cur.qty : "—")),
@@ -76,7 +81,7 @@ export function installAutomation({ api, h, open, audio, eco, getEngine, cat }) 
     return [h("div", { class: "gs-sec" }, "HUNTING"), row("Auto-grind", "The big AUTO button — hunts the chosen monster for you", toggle(() => !!g()?.on, () => { g()?.toggle(); setTimeout(redraw, 60); })),
       row("Skills", "AUTO fires your equipped skills by itself; MANUAL waits for your taps", seg([[true, "Auto"], [false, "Manual"]], () => !!rec.auto, (v) => setAuto(eco, v), redraw)),
       row("Origin Devourer", "Extract the Origin of a fallen Origin Beast automatically while hunting (otherwise you are asked each time)", toggle(() => c.autoExtract !== false, (v) => { c.autoExtract = v; })),
-      row("Origin Surge", "Use the Guanghuan's aura when a fight starts (needs an absorbed Origin)", toggle(() => c.autoAura !== false, (v) => { c.autoAura = v; })),
+      row("Pressure", "Use Pressure by itself when a fight starts (needs an absorbed Origin)", toggle(() => c.autoAura !== false, (v) => { c.autoAura = v; })),
       row("Stop when the bag is full", "Switch AUTO off instead of leaving loot behind", toggle(() => a.stopFull, (v) => { a.stopFull = v; })),
       h("div", { class: "gs-sec" }, "FOOD"), row("Eat when hungry", "Eats the cheapest food in your bag when Satiety is low and no Meal slot is set", toggle(() => c.autoEat, (v) => { c.autoEat = v; })),
       row("Keep food for absorption", `Auto never uses the last ${a.reserve} food items while a Guanghuan slot is waiting for its Origin`, h("div", { class: "gs-seg" }, [0, 4, 6, 10].map((n) => h("button", { class: a.reserve === n ? "on" : "", onclick: () => { a.reserve = n; audio.tap(); eco.changed?.(); redraw(); } }, String(n))))),

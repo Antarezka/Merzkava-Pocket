@@ -32,7 +32,7 @@ export class GameEngine {
   setAppearanceSheet(spec) { this.player.sheet = buildSheet(this.kit, spec, { scale: this.opts?.sheetScale || 0.8 }); }
   dirFrom(dx, dy) { return dirFromVec(dx, dy); }
   _fpsTick(dt) { this._fa = (this._fa || 0) * 0.9 + (1 / dt) * 0.1; const c = this.ctx; c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); c.fillStyle = "rgba(0,0,0,.45)"; c.fillRect(6, 70, 64, 20); c.fillStyle = "#fff"; c.font = "12px monospace"; c.fillText(Math.round(this._fa) + " fps", 12, 84); }
-  destroy() { this.running = false; cancelAnimationFrame(this._raf); this.offChange?.(); this.cv.removeEventListener("pointerdown", this._pd); this.cv.removeEventListener("pointerup", this._pu); window.removeEventListener("resize", this._rs); this._ro?.disconnect(); }
+  destroy() { this.running = false; cancelAnimationFrame(this._raf); this.offChange?.(); this.cv.removeEventListener("pointerdown", this._pd); this.cv.removeEventListener("pointerup", this._pu); clearTimeout(this._lt?.timer); window.removeEventListener("resize", this._rs); this._ro?.disconnect(); }
   pauseLoop() { this.running = false; cancelAnimationFrame(this._raf); }   // render + simulation stop together (TV bubble hides the WebView); start() resumes
   start() { if (this.running) return; this.running = true; this._last = performance.now(); const loop = (t) => { if (!this.running) return; const minDt = 1000 / (this.opts?.fps || 60) - 2; if (t - this._last < minDt) { this._raf = requestAnimationFrame(loop); return; } const dt = Math.min(0.05, (t - this._last) / 1000); this._last = t; this.update(dt); this.draw(); if (this.opts?.showFps) this._fpsTick(dt); this._raf = requestAnimationFrame(loop); }; this._raf = requestAnimationFrame(loop); this._saveT = 0; }
 
@@ -40,7 +40,14 @@ export class GameEngine {
   _bind() {
     let down = null;
     this._pd = (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; };
-    this._pu = (e) => { if (!down) return; const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y); down = null; if (moved > 12) return; const r = this.cv.getBoundingClientRect(); this.onTap(e.clientX - r.left, e.clientY - r.top); };
+    // a quick second tap near the first = manual targeted dash ("+" marks the spot), validated by the same rules as the Dash buttons. While Auto is hunting a tap normally stops Auto, so that one tap waits 0.33 s
+    // to see whether a second tap follows (then Auto keeps going and only the dash happens); outside Auto a tap acts at once and the second tap turns into the dash.
+    this._lt = null;
+    this._pu = (e) => { if (!down) return; const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y); down = null; if (moved > 12) return; const r = this.cv.getBoundingClientRect(), sx = e.clientX - r.left, sy = e.clientY - r.top, now = performance.now(), last = this._lt;
+      if (last && now - last.t < 330 && Math.hypot(sx - last.x, sy - last.y) < 36) { clearTimeout(last.timer); this._lt = null; this.manualDash(sx, sy); return; }
+      if (last) clearTimeout(last.timer);
+      if (this.grind.on) { const lt = this._lt = { x: sx, y: sy, t: now, timer: setTimeout(() => { if (this._lt === lt) this._lt = null; this.onTap(sx, sy); }, 330) }; return; }
+      this._lt = { x: sx, y: sy, t: now }; this.onTap(sx, sy); };
     this.cv.addEventListener("pointerdown", this._pd); this.cv.addEventListener("pointerup", this._pu);
     this._rs = () => this.resize(); window.addEventListener("resize", this._rs); if (typeof ResizeObserver !== "undefined") { this._ro = new ResizeObserver(() => this.resize()); this._ro.observe(this.cv); }
   }
@@ -50,6 +57,13 @@ export class GameEngine {
   }
   screenToWorld(sx, sy) { return { x: this.cam.x + sx / this.zoom, y: this.cam.y + sy / this.zoom }; }
 
+  /** second tap of a double tap: dash to that spot (or by the NPC / object / monster there) - same Dash rules as the buttons; failures only toast the reason */
+  manualDash(sx, sy) {
+    if (this.busy || this.lock || this.ui.blocking?.() || this.ghost) return;
+    const p = this.screenToWorld(sx, sy), g = this.grind; let dest = { x: p.x, y: p.y, hitR: 0 };
+    if (g.on) for (const m of g.mobs) if (Math.hypot(m.x - p.x, m.y - p.y) < 46) { dest = { x: m.x, y: m.y, hitR: 0, mob: true }; break; }
+    if (!g.dash("to", dest)) { if (g.why) this.ui.toast?.(g.why); }
+  }
   onTap(sx, sy) {
     if (this.busy || this.lock || this.ui.blocking?.()) return;
     if (this.grind.on) this.grind.setOn(false, "manual");
@@ -59,7 +73,7 @@ export class GameEngine {
     // 1. merchant / cart
     if (this.cartRect && p.x > this.cartRect.x && p.x < this.cartRect.x + this.cartRect.w && p.y > this.cartRect.y && p.y < this.cartRect.y + this.cartRect.h) return this.goTo({ kind: "merchant", x: this.cartRect.cx, y: this.cartRect.cy + 30 }, () => (this.ui.talkMerchant ? this.ui.talkMerchant() : this.ui.openMerchant()));
     // 1b. NPCs (villagers, class master ...)
-    for (const n of w.npcs || []) if (n.x != null && Math.abs(p.x - n.x) < 36 && p.y > n.y - 130 && p.y < n.y + 14) return this.goTo({ kind: "npc", x: n.x, y: n.y + 38 }, () => this.ui.talkNpc?.(n));
+    for (const n of w.npcs || []) if (n.x != null && Math.abs(p.x - n.x) < 36 && p.y > n.y - 130 && p.y < n.y + 14) return this.goTo({ kind: "npc", x: n.x, y: n.y + 38, npc: n }, () => this.ui.talkNpc?.(n));
     // 2. home / facilities
     const hs = this._houseSprite, hx = w.home ? w.home.x - hs.w / 2 : 0, hy = w.home ? w.home.y - hs.h + 10 : 0;
     if (w.home && p.x > hx && p.x < hx + hs.w && p.y > hy + 60 && p.y < w.home.y + 20) return this.goTo({ x: w.home.x, y: w.home.y + 28 }, () => this.ui.openHome());
@@ -109,7 +123,7 @@ export class GameEngine {
     const path = []; let cur = [tc, tr]; while (cur && !(cur[0] === sc && cur[1] === sr)) { path.push({ x: (cur[0] + 0.5) * T, y: (cur[1] + 0.5) * T }); cur = from.get(key(cur[0], cur[1])); } return path.reverse();
   }
   walkTo(c, r, then) { const path = this.findPath(this.player.x, this.player.y, c, r); if (!path) { this.ui.toast("Can't walk there."); return false; } this.player.path = path; this.player.then = then || null; return true; }
-  goTo(target, then) { const T = this.world.tile; if (!this.walkTo(Math.floor(target.x / T), Math.floor(target.y / T), then)) return; this.markers.push({ x: target.x, y: target.y, t: 0 }); }
+  goTo(target, then) { this.pick = { x: target.x, y: target.y, hitR: 0, at: performance.now(), npc: target.npc || null }; const T = this.world.tile; if (!this.walkTo(Math.floor(target.x / T), Math.floor(target.y / T), then)) return; this.markers.push({ x: target.x, y: target.y, t: 0 }); }
 
   // ------------------------------------------------------------ gathering
   isHidden(pr) { return this.eco.isNodeDepleted("p" + pr.uid); }
@@ -237,6 +251,7 @@ export class GameEngine {
     if (this.ghost && w.claim) { const T = w.tile, cl = w.claim; c.save(); c.globalAlpha = 0.22; c.fillStyle = "#f2e08a"; c.fillRect(cl.c0 * T, cl.r0 * T, (cl.c1 - cl.c0 + 1) * T, (cl.r1 - cl.r0 + 1) * T); c.restore(); }
     // soft shadows on the ground: they follow the sun, sway with the canopy and fade at night
     A.drawShadows(c, w, this.time, view, sun, hidden); if (w.home) { const h0 = this._houseSprite; A.drawSilShadow(c, h0.canvas, w.home.x, w.home.y + 10, h0.w, h0.h, sun, 0.4); for (const f of this.eco.facilities()) { const r = this.facRect(f), sp = r && this.facSprite(f); if (sp) A.drawSilShadow(c, sp.canvas, r.cx, r.y + r.h, r.w, r.h, sun, 0.35); } }
+    this.grind.drawTelegraphs?.(c);   // red hit area of the monster that is about to strike (ground layer)
     // entity list (y-sorted)
     const list = [], pad = 120, x0 = cam.x - pad, x1 = cam.x + vw + pad, y0 = cam.y - pad, y1 = cam.y + vh + pad + 160;
     for (const pr of w.props) { if (pr.x < x0 || pr.x > x1 || pr.y < y0 || pr.y > y1 + 120) continue; if (pr.node && this.isHidden(pr)) continue; list.push({ y: pr.y, f: () => { A.drawProp(c, pr, this.time, this.dt || 0.016, this.player); c.save(); c.translate(pr.x, pr.y); if (this.selected === pr) { c.globalAlpha = 0.5; c.strokeStyle = "#fff4cf"; c.lineWidth = 3; c.beginPath(); c.ellipse(0, -4, pr.w * 0.4, 9, 0, 0, 6.3); c.stroke(); } c.restore(); } }); }
@@ -253,7 +268,7 @@ export class GameEngine {
     // ghost footprint
     if (this.ghost) { const g = this.ghost, T = w.tile; c.save(); c.globalAlpha = 0.6; c.drawImage(g.spr.canvas, (g.c + g.w / 2) * T - g.spr.w / 2, (g.r + g.h) * T - g.spr.h + 6); c.globalAlpha = 0.45; c.fillStyle = g.ok ? "#6fdc8a" : "#e0584a"; c.fillRect(g.c * T, g.r * T, g.w * T, g.h * T); c.restore(); }
     // markers
-    for (const mk of this.markers) { const k = mk.t / 1.0; c.save(); c.globalAlpha = 1 - k; if (mk.spark) c.drawImage(this._sparkle, mk.x - 20, mk.y - 20 - k * 30, 40, 40); else c.drawImage(this._ping, mk.x - 22 - k * 10, mk.y - 22 - k * 6, 44 + k * 20, 44 + k * 12); c.restore(); }
+    for (const mk of this.markers) { const k = mk.t / 1.0; c.save(); c.globalAlpha = 1 - k; if (mk.spark) c.drawImage(this._sparkle, mk.x - 20, mk.y - 20 - k * 30, 40, 40); else if (mk.plus) { c.strokeStyle = "#fff4cf"; c.lineWidth = 3; c.shadowColor = "#000"; c.shadowBlur = 4; const a = 9 + k * 6; c.beginPath(); c.moveTo(mk.x - a, mk.y); c.lineTo(mk.x + a, mk.y); c.moveTo(mk.x, mk.y - a); c.lineTo(mk.x, mk.y + a); c.stroke(); } else c.drawImage(this._ping, mk.x - 22 - k * 10, mk.y - 22 - k * 6, 44 + k * 20, 44 + k * 12); c.restore(); }
     if (sun.a > 0.05) A.drawBlobs(c, w, this.time, view, { n: 7, rgb: "36,48,92", a: 0.11 * sun.a, speed: 14, rx: 380, ry: 210, seed: 3 });   // drifting cloud shadows
     A.drawAmbient(c, this.time, view, w.amb); if (w.amb?.fog) A.drawBlobs(c, w, this.time, view, { n: 20, rgb: w.amb.fogRgb || "226,232,238", a: w.amb.fog, speed: 7, rx: 300, ry: 140, seed: 7 });
     // time-of-day tint
@@ -261,6 +276,7 @@ export class GameEngine {
     if (w.amb?.tone) { const [tr, tg, tb, ta] = w.amb.tone; c.save(); c.fillStyle = `rgba(${tr},${tg},${tb},${ta})`; c.fillRect(0, 0, this.vw, this.vh); c.restore(); }
     // vignette
     const g2 = c.createRadialGradient(this.vw / 2, this.vh / 2, Math.min(this.vw, this.vh) * 0.45, this.vw / 2, this.vh / 2, Math.max(this.vw, this.vh) * 0.75); g2.addColorStop(0, "rgba(20,14,28,0)"); g2.addColorStop(1, "rgba(20,14,28,0.32)"); c.fillStyle = g2; c.fillRect(0, 0, this.vw, this.vh);
+    this.grind.drawPressure?.(c, this);   // Pressure: screen-space pass over the WORLD only (the HUD is DOM above this canvas)
     if (this.fade > 0.003) { c.setTransform(dpr, 0, 0, dpr, 0, 0); c.fillStyle = `rgba(8,6,14,${this.fade})`; c.fillRect(0, 0, this.vw, this.vh); }
     // action ring (screen space)
     const a = this.player.action; if (a) { const sx = (this.player.x - cam.x) * z, sy = (this.player.y - 124 - cam.y) * z, k = Math.min(1, a.t / a.dur); c.save(); c.lineWidth = 5; c.strokeStyle = "rgba(20,14,28,0.55)"; c.beginPath(); c.arc(sx, sy, 20, 0, 6.2832); c.stroke(); c.strokeStyle = "#f2d889"; c.beginPath(); c.arc(sx, sy, 20, -1.5708, -1.5708 + 6.2832 * k); c.stroke(); c.fillStyle = "#fff4cf"; c.font = "600 11px system-ui"; c.textAlign = "center"; c.fillText(a.label || "", sx, sy - 28); c.restore(); }

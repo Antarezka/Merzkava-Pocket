@@ -10,7 +10,7 @@ export const gameAudioNative = () => typeof nb()?.criGamePlay === "function";
 export function createAudio(getOpts) {
   const vol = () => Math.max(0, Math.min(1, (getOpts().sfx ?? 80) / 100));
   const cue = (name) => () => { const v = vol(); if (v > 0) call("criGameSfx", name, v); };
-  return { tap: cue("tap"), ok: cue("ok"), no: cue("no"), tick: cue("tick"), thud: cue("thud"), coin: cue("coin"), music() {}, refresh() {}, destroy() {} };
+  return { tap: cue("tap"), ok: cue("ok"), no: cue("no"), tick: cue("tick"), thud: cue("thud"), coin: cue("coin"), pressure: cue("sound_pressure"), guanghuan: cue("guanghuang_show_start_up"), music() {}, refresh() {}, destroy() {} };
 }
 
 /** BGM: menu, day and the five rhythm-event songs. play() returns a clock handle so the rhythm event can read the song position straight from the engine. */

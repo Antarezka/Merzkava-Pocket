@@ -21,6 +21,9 @@ export const CLASSES = [
   { id: "breaker", name: "Breaker", weapon: "Heavy swords", identity: "Heavy attacks, overwhelming force", m: "heavy", c: "ember" },
   { id: "eclipse", name: "Eclipse Sovereign", weapon: "Paired blades", identity: "Dual-weapon techniques", m: "twin", c: "rose" },
   { id: "war", name: "War Sovereign", weapon: "Spear", identity: "Spear mastery, battlefield reach", m: "spear", c: "gold" },
+  // 25/11 (owner plate "Saviour Scriptor", Lv 9): the Grimoire class. Reaper is now ONLY the straight double-edged sword user (a double-edged-sword specialist); grimoires belong to the Saviour Scriptor.
+  // Its Skill Book tree is NOT designed yet (no skills are invented here) - the book screen says so until the owner supplies the list.
+  { id: "scriptor", name: "Saviour Scriptor", weapon: "Grimoire", label: "Mantra", identity: "The power of ancient script, both sacred and accursed", m: "seal", c: "rose" },   // label = what the Class Change plate shows before the dot (owner plate: "Mantra · The power of ...")
 ];
 export const CLASS = Object.fromEntries(CLASSES.map((c) => [c.id, c]));
 /** Advanced Classes are discovered in the world (achievement clues + lore + NPC side quest). They are intentionally NOT in CLASSES and never listed by any UI: only an ACQUIRED one may appear. */

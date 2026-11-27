@@ -93,7 +93,9 @@ export function installSkillPanels({ api, h, open, close, eco, audio, cat, getEn
     } });
   };
   function bookTab(r, st, lvl, cls, redraw) {
-    const list = skillsOfClass(cls.id), reg = list.filter((s) => !s.ult), ult = list.filter((s) => s.ult), sel = SKILL[bookSel] && SKILL[bookSel].cls === cls.id ? SKILL[bookSel] : reg[0];
+    const list = skillsOfClass(cls.id), reg = list.filter((s) => !s.ult), ult = list.filter((s) => s.ult);
+    if (!reg.length) return [h("div", { class: "bk-head" }, h("span", { class: "sk-wrap", html: skillIcon(cls, 52) }), h("div", null, h("b", null, cls.name), h("small", null, `${cls.weapon} · ${cls.identity}`))), h("p", { class: "gc-note" }, "This class's Skill Book has not been written yet — its skills will appear here once they are designed. You can still own the class and switch to it."), h("p", { class: "gc-note" }, "Skills you already unlocked stay in the Skill Library.")];
+    const sel = SKILL[bookSel] && SKILL[bookSel].cls === cls.id ? SKILL[bookSel] : reg[0];
     const node = (sk) => { const done = isUnlocked(eco, sk.id), can = canUnlock(eco, sk.id, cat, lvl), near = !done && lvl >= sk.lv && (!sk.parent || isUnlocked(eco, sk.parent));
       return h("button", { class: "bk-node" + (done ? " done" : near ? " near" : " far") + (sk === sel ? " sel" : ""), onclick: () => { audio.tap(); bookSel = sk.id; redraw(); } }, ic(sk, 46), h("small", null, done ? "✓" : `Lv ${sk.lv}`)); };
     const row = (arr) => h("div", { class: "bk-row" }, ...arr.flatMap((s, i) => (i ? [h("i", { class: "bk-link" + (isUnlocked(eco, s.parent || "") ? " on" : "") }), node(s)] : [node(s)])));
@@ -107,14 +109,36 @@ export function installSkillPanels({ api, h, open, close, eco, audio, cat, getEn
       h("p", { class: "gc-note" }, "Level milestones make a skill eligible — you still need the class, the previous skill and its materials. Skill books drop from monsters; other materials come from the hunting zones. Only your active class's book is shown.")];
   }
   // ======================================================================= CLASS CHANGE (the Class Change NPC opens this)
+  // NEW class UI (owner mock): cream plates in a scrolling list - illustration, serif name, live "weapon · identity" line, Lv badge / ACTIVE / OWNED. The list is only CLASSES.map, so a new class
+  // (data/skills.js + public/game-art/classes/ill_<id>.webp) adds a plate and the body just scrolls (any height / width). Two-touch rule (same as every menu): the 1st touch only moves the pointer to a
+  // plate and opens its detail strip (cost + button); touching the pointed plate, or the strip button, performs it. One stray touch never buys or switches a class.
   api.openClasses = () => {
+    let ptr = null;                                              // class id the pointer is on (survives eco "change" redraws, cleared after an action)
     open("CLASS CHANGE", { sub: "", render(tab, redraw, subEl) {
-      const lvl = getHero(eco).lv, cr = classRec(eco), act = cr.active; subEl.textContent = `${eco.wallet().toFixed(2)} xc`;
-      return [h("p", { class: "gc-note", style: "margin:0 0 8px" }, `You can own several classes but only one is active. Beginning a class costs ${CLASS_COST} xc (from Lv ${FIRST_CLASS_LEVEL}); switching costs ${SWITCH_COST} xc. Class progress and unlocked skills are never lost.`),
-        ...CLASSES.map((c) => { const own = ownsClass(eco, c.id), isAct = act === c.id, can = canAcquireClass(eco, c.id, lvl);
-          return h("div", { class: "sb-row" + (isAct ? " act" : "") }, h("span", { class: "sk-wrap", html: skillIcon(c, 46) }), h("div", { class: "sb-info" }, h("b", null, c.name), h("small", null, `${c.weapon} · ${c.identity}`)),
-            isAct ? h("em", { class: "sb-ult" }, "ACTIVE") : own ? h("button", { class: "gm-btn sm", onclick: () => { const x = switchClass(eco, c.id); if (x.ok) { audio.ok(); api.toast(`Class: ${c.name}`); } else { audio.no(); api.toast(x.reason === "funds" ? "Not enough xc." : "Can't switch."); } redraw(); } }, "SWITCH")
-            : h("button", { class: "gm-btn sm", disabled: !can.ok, onclick: () => { const x = acquireClass(eco, c.id, lvl); if (x.ok) { audio.ok(); api.toast(`You begin the ${c.name} path.`); } else { audio.no(); api.toast(x.reason === "level" ? `Reach Lv ${FIRST_CLASS_LEVEL} first.` : "Not enough xc."); } redraw(); } }, can.ok || can.reason === "funds" ? "BEGIN" : `Lv ${FIRST_CLASS_LEVEL}`)); })];
+      const lvl = getHero(eco).lv, act = classRec(eco).active; subEl.textContent = `${eco.wallet().toFixed(2)} xc`;
+      const items = new Map();
+      const point = (id, scroll) => { ptr = id; for (const [k, it] of items) { const on = k === id; it.row.classList.toggle("ptd", on); it.btn.setAttribute("aria-pressed", on ? "true" : "false"); } if (scroll && id) setTimeout(() => items.get(id)?.row.scrollIntoView({ block: "nearest", behavior: "smooth" }), 40); };
+      const entry = (c) => {
+        const own = ownsClass(eco, c.id), isAct = act === c.id, can = canAcquireClass(eco, c.id, lvl);
+        const st = isAct ? { cls: "act", tag: "ACTIVE", info: `${c.name} is your active class.`, go: null }
+          : own ? { cls: "own", tag: "OWNED", info: `Switch to ${c.name} for ${SWITCH_COST} xc. Class progress and unlocked skills are kept.`, go: "SWITCH" }
+          : { cls: can.ok ? "go" : "", tag: `Lv ${FIRST_CLASS_LEVEL}`, info: can.ok ? `Begin the ${c.name} path for ${CLASS_COST} xc.` : can.reason === "level" ? `Unlocks at Lv ${FIRST_CLASS_LEVEL}.` : `You need ${CLASS_COST} xc to begin this path.`, go: can.ok ? "BEGIN" : null };
+        const run = () => {
+          if (isAct) { audio.no?.(); api.toast(`${c.name} is already active.`); return; }
+          if (own) { const x = switchClass(eco, c.id); if (x.ok) { audio.ok(); api.toast(`Class: ${c.name}`); } else { audio.no(); api.toast(x.reason === "funds" ? "Not enough xc." : "Can't switch."); } }
+          else { const x = acquireClass(eco, c.id, lvl); if (x.ok) { audio.ok(); api.toast(`You begin the ${c.name} path.`); } else { audio.no(); api.toast(x.reason === "level" ? `Reach Lv ${FIRST_CLASS_LEVEL} first.` : "Not enough xc."); } }
+          ptr = null; redraw();
+        };
+        const btn = h("button", { type: "button", class: "sb-row cl-row " + st.cls, style: `--ill:var(--i-ill-${c.id})`, "aria-pressed": "false", "aria-label": `${c.name}. ${c.label || c.weapon}. ${st.tag}`,
+          onclick: () => { if (ptr !== c.id) { audio.tick?.(); point(c.id, true); return; } audio.tap(); run(); } },
+          h("i", { class: "cl-ill", "aria-hidden": "true" }), h("span", { class: "sb-info" }, h("b", null, c.name), h("small", null, `${c.label || c.weapon} · ${c.identity}`)), h("em", { class: "cl-badge " + st.cls }, st.tag), h("i", { class: "cl-ptr", "aria-hidden": "true" }));
+        const det = h("div", { class: "cl-det" }, h("span", null, st.info), st.go ? h("button", { type: "button", class: "gm-btn sm", onclick: () => { audio.tap(); run(); } }, st.go) : null);
+        const row = h("div", { class: "cl-item" }, btn, det); items.set(c.id, { row, btn }); return row;
+      };
+      const list = h("div", { class: "cl-list" }, ...CLASSES.map(entry));
+      if (ptr && items.has(ptr)) point(ptr, false); else ptr = null;
+      return [h("p", { class: "gc-note", style: "margin:0 0 6px" }, `You can own several classes but only one is active. Beginning a class costs ${CLASS_COST} xc (from Lv ${FIRST_CLASS_LEVEL}); switching costs ${SWITCH_COST} xc. Class progress and unlocked skills are never lost.`),
+        h("div", { class: "cl-rule", "aria-hidden": "true" }), list, h("p", { class: "gc-note cl-foot" }, "Touch a plate to point at it, touch it again to confirm.")];
     } });
   };
 }

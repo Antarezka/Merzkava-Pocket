@@ -1,6 +1,7 @@
 // Merzkava Pocket — Game Mode entry. mountGame(host, { identity, storage, base, onExit }) -> { destroy, back, setSuspended }
 // Flow: custom loading scene -> main menu (New Game / Continue / Options / Exit+confirm) -> character creator -> play.
 import { SKILL_ATLAS } from "./art/skill_atlas.js";
+import { CLASSES } from "./data/skills.js";
 import { GameEconomy } from "./data/economy.js";
 import { createNewState, loadState, hasSave } from "./data/state.js";
 import { GameEngine } from "./engine.js";
@@ -35,10 +36,12 @@ const FLUFF_DEFS = `<svg width="0" height="0" style="position:absolute" aria-hid
 
 export function mountGame(host, { identity, storage = window.localStorage, base = "./", onExit = () => {} } = {}) {
   const id = identity || { role: "developer", displayName: "Guest", identityRef: "guest" };
-  const cssUrl = new URL("./game.css", import.meta.url).href, hudCssUrl = new URL("./hud.css", import.meta.url).href;   // hud.css (HUD + shared yellow/black tokens) loads after game.css so it wins ties
-  if (!document.querySelector(`link[data-gm-css]`)) document.head.append(h("link", { rel: "stylesheet", href: cssUrl, "data-gm-css": "1" }), h("link", { rel: "stylesheet", href: hudCssUrl, "data-gm-css": "2" }));
+  const cssUrl = new URL("./game.css", import.meta.url).href, hudCssUrl = new URL("./hud.css", import.meta.url).href, menuCssUrl = new URL("./menu.css", import.meta.url).href;   // hud.css (HUD + shared yellow/black tokens) loads after game.css so it wins ties
+  if (!document.querySelector(`link[data-gm-css]`)) document.head.append(h("link", { rel: "stylesheet", href: cssUrl, "data-gm-css": "1" }), h("link", { rel: "stylesheet", href: hudCssUrl, "data-gm-css": "2" }), h("link", { rel: "stylesheet", href: menuCssUrl, "data-gm-css": "3" }));   // menu.css = the new internal-menu skin (after hud.css)
   host.innerHTML = ""; const root = h("div", { class: "gm" }); root.innerHTML = FLUFF_DEFS;
-  root.style.setProperty("--i-skills", `url("${new URL(`${base}${SKILL_ATLAS.file}`, document.baseURI).href}")`);   // skill-icon atlas (art/icons.js skillIcon)
+  root.style.setProperty("--i-skills", `url("${new URL(`${base}${SKILL_ATLAS.file}`, document.baseURI).href}")`);
+  for (const [v, f] of [["washi", "m_washi"], ["sakura", "m_sakura"], ["ink", "m_ink"]]) root.style.setProperty("--i-" + v, `url("${new URL(`${base}game-art/hud/${f}.webp`, document.baseURI).href}")`);   // menu skin kit (menu.css)
+  for (const c of CLASSES) root.style.setProperty("--i-ill-" + c.id, `url("${new URL(`${base}game-art/classes/ill_${c.id}.webp`, document.baseURI).href}")`);   // class illustrations (cropped from the owner Class Change mock + Saviour Scriptor plate) for the Class Change cards; a new class = add its ill_<id>.webp
   const canvas = h("canvas", { class: "gm-canvas gm-hidden" }), screenEl = h("div", { class: "gm-screen" }), hud = h("div", { class: "gm-hud gm-hidden" }), layer = h("div", { class: "gm-layer", style: "pointer-events:none" }), toastBox = h("div", { class: "gh-toasts" });
   layer.style.pointerEvents = "none"; new MutationObserver(() => { layer.style.pointerEvents = layer.children.length ? "auto" : "none"; }).observe(layer, { childList: true });
   const frame = h("div", { class: "gm-frame" }), uiBox = h("div", { class: "gm-ui" }); uiBox.append(screenEl, hud, layer, toastBox); frame.append(canvas, uiBox); root.append(frame); host.append(root);
@@ -201,7 +204,7 @@ export function mountGame(host, { identity, storage = window.localStorage, base 
   async function beginPlay(state) {
     const app = normalizeAppearance(state.profile.appearance || defaultAppearance("burgundy8")); state.profile.appearance = app; await assets.kit.load(app.look); if (dead) return;
     eco = new GameEconomy(assets.catalog, state, { storage, identity: id }); eco.tick(); eco.save(); appearance = app; clearTimers(); screenEl.replaceChildren(); screenEl.classList.add("gm-hidden"); canvas.classList.remove("gm-hidden"); hud.classList.remove("gm-hidden"); hud.replaceChildren(); layer.replaceChildren(); screen = "play";
-    for (const [v, f] of [["hero", "hero_plate"], ["hp", "hero_hp"], ["qi", "hero_qi"], ["sat", "hero_sat"], ["tag", "hero_tag"], ["quest", "quest_plate"], ["tab", "quest_tab"], ["hex", "quest_hex"], ["mob", "mob_plate"], ["ring", "mini_ring"], ["cluster", "cluster"], ["atag", "cluster_tag"], ["dia", "diamonds"], ["dock", "dock"]]) hud.style.setProperty("--i-" + v, `url("${new URL(`${base}game-art/hud/${f}.webp`, document.baseURI).href}")`);   // owner's HUD art (see public/game-art/hud/README.md)
+    for (const [v, f] of [["name", "name"], ["lvl", "lvl"], ["tq", "tab_quest"], ["ts", "tab_stats"], ["tl", "tab_log"], ["qb", "qbody"], ["hex", "quest_hex"], ["mob", "mob_plate"], ["mini", "mini"], ["auto", "auto"], ["autoon", "autoon"], ["cluster", "cluster"], ["dashf", "dashf"], ["dashb", "dashb"], ["press", "press"], ["dsk", "skills"], ["dnd", "nodes"], ["nav", "nav"], ["tapfx", "tapfx"], ["cons", "cons"], ["consIp", "consIp"], ["consAp", "consAp"]]) hud.style.setProperty("--i-" + v, `url("${new URL(`${base}game-art/hud/${f}.webp`, document.baseURI).href}")`);   // owner's HUD art (see public/game-art/hud/README.md)
     hud.dataset.mbase = `${base}game-art/monsters/`;
     music.play("day"); ui = createGameUI({ hud, layer, toastBox, eco, catalog: assets.catalog, identity: id, audio, music, getOpts: () => opts, getEngine: () => engine, onPause: (what) => { if (what === "options") showOptions(() => { screenEl.classList.add("gm-hidden"); screen = "play"; }); else saveAndMenu(); } });
     engine = new GameEngine({ canvas, world: assets.world, areas: assets.areas, kit: assets.kit, appearance: appearanceToSpec(app), economy: eco, catalog: assets.catalog, ui, options: q(opts) }); engine.appSpec = appearanceToSpec(app); engine.start(); { const sa = eco.state.flags?.area; if (sa && sa !== "home") engine.travel(sa, null, { instant: true, pos: eco.state.position }); } if (opts.music > 0) audio.music(true);
