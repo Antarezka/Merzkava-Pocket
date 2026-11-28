@@ -1,8 +1,20 @@
 # Claude Handoff — Replace the Legacy Game Inside Merzkava Pocket
 
 **Priority: mandatory before integrating the new game being built in Claude.**  
-**Target branch: `claude-today2`**  
+**RPG implementation target branch: `rpg/wip-v15`**  
 **Scope: the Game screen and its legacy gameplay implementation only.**
+
+## Branch routing and handoff authority — read first
+
+This file is retained on `claude-today2` as a historical cleanup/handoff document. **Its location does not make `claude-today2` the RPG implementation branch.**
+
+- **Use `rpg/wip-v15` for current RPG implementation and integration work.**
+- **Use `claude-today2` only as the historical cleanup/documentation branch** unless the user explicitly assigns a different task to it.
+- Do not continue RPG implementation on `claude-today2` merely because this Handoff file exists there.
+- Before editing, inspect the actual current tree and commit on `rpg/wip-v15`; do not assume cleanup changes recorded on `claude-today2` are already present on `rpg/wip-v15`.
+- The cleanup checkpoint later in this document records what was completed on `claude-today2` at that time. It is historical evidence, not proof of the current state of `rpg/wip-v15`.
+
+The canonical, current copy of this Handoff is also maintained on `rpg/wip-v15`. If copies differ, use the latest Handoff on `rpg/wip-v15` for current integration instructions, while preserving the V19/V20 authority rules below.
 
 ## Exact Pocket baseline — verified latest published APK
 
@@ -26,6 +38,36 @@ Treat the old **map/world scene, character/player implementation, character sele
 ## User-supplied latest HTML reference — authoritative for the new game
 
 The user has supplied the latest HTML reference directly in the Claude session. **Use that HTML as the primary and authoritative reference for the new RPG being created**—including its intended game interface, structure, screens, and navigation/interaction flow. The HTML is provided inside Claude's session and is intentionally **not stored in this GitHub repository**; do not search the repository for it or assume it is missing. Follow the HTML received in the active Claude session rather than reconstructing the new game from legacy `docs/game/` material or old Pocket game assets. This repository/branch is the Pocket app-shell and integration target, not the source of that latest HTML reference.
+
+## RPG design and development source-of-truth — mandatory
+
+The RPG's approved design and its development tracking are separate sources. Use both, for different purposes:
+
+### V19 — Master Design Reference
+
+`V19_Merzkava_Master_Design_Reference_V20_Synced_2026-11-28.html`
+
+- This is the authority for approved RPG design: mechanics, rules, systems, progression, narrative/design decisions, and visual/interface specifications.
+- Implement the RPG according to V19.
+- Do not treat this Handoff or a development task description as permission to silently change V19-approved design.
+
+### V20 — Development Tracker
+
+`13_V20_DEV_TRACKER.zip` (containing `13_V20_DEV_TRACKER.md`)
+
+- This is the separate authority for development task IDs, implementation status, progress, next tasks, and testing evidence.
+- Use V20 to determine what is planned, in progress, completed, blocked, or awaiting verification.
+- Keep status and implementation evidence in V20; do not copy transient progress into V19.
+
+### Required workflow
+
+1. Before starting a task, identify its V20 task ID (or record a properly scoped task in V20), read the relevant V19 requirement, and inspect the actual implementation on `rpg/wip-v15`.
+2. Implement against V19. Use V20 to track the work and its verification.
+3. After implementation, update V20 truthfully with status, remaining work, and test evidence. Do not mark work complete without evidence.
+4. If V19 and V20 appear inconsistent, preserve V19 as the design authority and V20 as the progress authority. Flag the exact discrepancy for resolution; do not guess or silently rewrite either source.
+5. Keep Pocket app-shell integration instructions in this Handoff separate from RPG design decisions in V19 and implementation tracking in V20.
+
+This Handoff only defines branch routing and Pocket integration boundaries. It does not replace V19 or V20, and naming these sources here does not mean every individual V19 requirement has already been audited against the implementation.
 
 ## Replacement integration gate
 
