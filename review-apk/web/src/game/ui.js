@@ -139,7 +139,7 @@ export function createGameUI({ hud, layer, toastBox, eco, catalog, identity, aud
           h("button", { class: "gm-btn sm", style: "margin-top:8px", disabled: !p.ok, onclick: () => { const r = upgradeHouse(eco); if (r.ok) audio.ok(); else { audio.no(); api.toast(why(r)); } redraw(); } }, "UPGRADE"));
         return [card, up];
       }
-      if (tab === "ledger") return eco.state.ledger.slice(0, 40).map((l) => h("div", { class: "gp-line" }, h("span", null, l.note, h("small", null, l.type)), h("b", { style: l.amount < 0 ? "color:#ffb4a8" : "color:#b6e6b0" }, (l.amount >= 0 ? "+" : "") + fmt(l.amount) + " xc")));
+      if (tab === "ledger") return eco.state.ledger.slice(0, 40).map((l) => h("div", { class: "gp-line" }, h("span", null, l.note, h("small", null, l.type)), h("b", { style: l.amount < 0 ? "color:var(--red)" : "color:var(--acc2)" }, (l.amount >= 0 ? "+" : "") + fmt(l.amount) + " xc")));
       const out = []; for (const s of chests()) {
         subEl.textContent = "";
         out.push(h("div", { class: "gs-sec" }, `${s.name.toUpperCase()}  ${s.used}/${s.slots}`));

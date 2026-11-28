@@ -1,12 +1,11 @@
 /* Merzkava Pocket — NEW internal-menu skin (owner mocks 24/11: teal ink-wash window, cream washi cards, pill tabs, diamond close). Loaded after game.css + hud.css, scoped to the .gp sheets
    (Bag, Home, Build, Class Change, Skills, Meridians, Quests ...). It works through the design tokens game.css already uses (--tx --mut --acc --s2 --line): the window sets LIGHT-on-teal tokens, every card re-sets DARK-on-cream
-   tokens, so nothing inside a card needs its own colour. Function first: no control is moved or removed, lists keep scrolling inside .gp-body. Art: --i-washi / --i-sakura / --i-ink (public/game-art/hud/m_*.webp, set by index.js). */
+   tokens, so nothing inside a card needs its own colour. Function first: no control is moved or removed, lists keep scrolling inside .gp-body. Art: --i-washi / --i-ink / --i-paint (public/game-art/hud/m_*.webp, set by index.js). --i-paint = the ink-wash painting behind every panel (cropped from the owner's 24/11 mock; owner 28/11: no flowers, same background for all panels). */
 .gp{background:rgba(3,14,18,.55);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
 .gp-sheet{--tx:#f2e9d3;--mut:rgba(242,233,211,.72);--acc:#ffd98a;--acc2:#7fe3b8;--red:#ff8a78;--line:rgba(242,233,211,.26);--s2:rgba(242,233,211,.08);
   position:relative;max-height:88%;min-height:56%;border:0;border-radius:20px 20px 0 0;box-shadow:0 -10px 36px rgba(0,0,0,.6),inset 0 2px 0 rgba(242,233,211,.35),inset 0 0 0 1px rgba(201,162,79,.35);color:var(--tx);
-  background:radial-gradient(120% 55% at 88% 0%,rgba(92,160,158,.34),transparent 62%),radial-gradient(90% 45% at 6% 100%,rgba(34,104,110,.5),transparent 66%),linear-gradient(#10414a,#0b2f37 58%,#08252c);animation:gp-up .28s cubic-bezier(.2,.9,.25,1);backdrop-filter:none;-webkit-backdrop-filter:none;overflow:hidden}
+  background:linear-gradient(rgba(4,18,22,.42),rgba(4,18,22,.12) 38%,rgba(4,18,22,.46)),var(--i-paint) center bottom/cover no-repeat,#0b2f37;animation:gp-up .28s cubic-bezier(.2,.9,.25,1);backdrop-filter:none;-webkit-backdrop-filter:none;overflow:hidden}
 .gp-sheet::before{content:"";position:absolute;inset:0;background:var(--i-washi) 0 0/140px;opacity:.07;mix-blend-mode:soft-light;pointer-events:none}
-.gp-sheet::after{content:"";position:absolute;right:-6px;top:-14px;width:70px;height:63px;background:var(--i-sakura) center/contain no-repeat;opacity:.95;pointer-events:none;filter:drop-shadow(0 2px 2px rgba(0,0,0,.4))}
 .gp-sheet>*{position:relative;z-index:1}
 .gp-grab{background:rgba(242,233,211,.4);height:4px;width:46px}
 .gp-head{padding:8px 14px 8px 16px;gap:10px;background:linear-gradient(90deg,rgba(5,22,27,.92),rgba(8,32,38,.35));border-bottom:1px solid rgba(201,162,79,.5)}
@@ -14,16 +13,18 @@
 .gp-head small{color:#e8c777;font:italic 700 12px/1 "Libre Baskerville","Noto Serif",Georgia,serif;letter-spacing:.04em}
 .gp-x{width:34px;height:34px;border-radius:7px;background:linear-gradient(#143e45,#0b2a31);border:1.5px solid #c9a24f;color:#f6ecd2;font-size:14px;box-shadow:0 2px 0 rgba(0,0,0,.45);transition:transform .14s,filter .14s}.gp-x:active{transform:scale(.9);filter:brightness(1.25)}
 .gp-tabs{padding:8px 14px 6px;gap:7px;scroll-snap-type:x proximity;scrollbar-width:none;-webkit-overflow-scrolling:touch}.gp-tabs::-webkit-scrollbar{display:none}
-.gp-tabs .gm-chip{flex:none;scroll-snap-align:start;padding:7px 15px;border-radius:999px;background:linear-gradient(#143f46,#0d2e35);border:1.5px solid rgba(201,162,79,.65);color:#f2e9d3;font:700 12px/1 "Libre Baskerville","Noto Serif",Georgia,serif;letter-spacing:.04em;transition:transform .14s,background .2s,color .2s}
-.gp-tabs .gm-chip:active{transform:scale(.94)}
-.gp-tabs .gm-chip.on{background:var(--i-washi) 0 0/120px,#efe5cf;color:#20302f;border-color:#fff3cf;box-shadow:0 0 0 1px #7a5a22,0 2px 6px rgba(0,0,0,.4)}
+.gp-tabs .gm-chip,.gp-qty .gm-chip{flex:none;scroll-snap-align:start;padding:7px 15px;border-radius:999px;background:linear-gradient(#143f46,#0d2e35);border:1.5px solid rgba(201,162,79,.65);color:#f2e9d3;font:700 12px/1 "Libre Baskerville","Noto Serif",Georgia,serif;letter-spacing:.04em;transition:transform .14s,background .2s,color .2s}
+.gp-tabs .gm-chip:active,.gp-qty .gm-chip:active{transform:scale(.94)}
+.gp-tabs .gm-chip.on,.gp-qty .gm-chip.on{background:var(--i-washi) 0 0/120px,#efe5cf;color:#20302f;border-color:#fff3cf;box-shadow:0 0 0 1px #7a5a22,0 2px 6px rgba(0,0,0,.4)}
 .gp-body{padding:10px 14px max(18px,env(safe-area-inset-bottom));scroll-behavior:smooth;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(201,162,79,.6) transparent}
 .gp-body::-webkit-scrollbar{width:5px}.gp-body::-webkit-scrollbar-thumb{background:rgba(201,162,79,.55);border-radius:4px}
 .gp-body>*{animation:mn-in .26s ease-out both}.gp-body>*:nth-child(2){animation-delay:.03s}.gp-body>*:nth-child(3){animation-delay:.06s}.gp-body>*:nth-child(n+4){animation-delay:.09s}
 @keyframes mn-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 .gp-sheet .gs-sec{color:#e8c777;font:700 10px/1 "Libre Baskerville","Noto Serif",Georgia,serif;letter-spacing:.3em;opacity:1;display:flex;align-items:center;gap:8px;margin:16px 0 8px}
 .gp-sheet .gs-sec::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,rgba(201,162,79,.7),transparent)}
-.gp-sheet .gc-note{color:var(--mut);font:italic 12px/1.55 "Libre Baskerville","Noto Serif",Georgia,serif;opacity:1}
+.gp-sheet :is(.gs-sec,.gc-note,.gp-empty,.cl-foot){text-shadow:0 1px 2px rgba(0,0,0,.95),0 0 7px rgba(0,0,0,.75)}
+.gp-sheet :is(.gp-card,.gp-line,.gp-item,.gp-mob,.sb-row,.sb-mode,.sb-slot,.gs-row,.ar-cell,.cu-sat,.cu-node) :is(.gs-sec,.gc-note,.gp-empty){text-shadow:none}
+.gp-sheet .gc-note{color:var(--tx);font:italic 12px/1.55 "Libre Baskerville","Noto Serif",Georgia,serif;opacity:1}
 /* cream washi cards: DARK text tokens inside */
 .gp-sheet :is(.gp-card,.gp-line,.gp-item,.gp-mob,.sb-row,.sb-mode,.sb-slot,.gs-row,.ar-cell,.cu-sat,.cu-node,.mt-head div){--tx:#1f2b2c;--mut:#5f5c4b;--acc:#8c5a12;--acc2:#1d7656;--red:#b0342a;--line:rgba(70,54,28,.3);--s2:rgba(60,46,24,.07);
   color:var(--tx);background:linear-gradient(rgba(255,252,242,.28),rgba(120,96,48,.1)),var(--i-washi) 0 0/150px,#ecdfc3;border:1.5px solid #2a4a4c;border-radius:9px;box-shadow:inset 0 0 0 1px rgba(255,250,235,.7),0 2px 0 rgba(0,0,0,.4)}
@@ -63,4 +64,37 @@
 @keyframes cl-bob{from{transform:translateX(0)}to{transform:translateX(4px)}}
 .cl-det{display:none;align-items:center;gap:10px;margin:-3px 5px 0;padding:10px 10px 8px;border:1.5px solid #c9a24f;border-top:0;border-radius:0 0 9px 9px;background:rgba(5,22,27,.78);color:#f2e9d3;font:italic 12px/1.4 "Libre Baskerville","Noto Serif",Georgia,serif}
 .cl-det span{flex:1;min-width:0}.cl-item.ptd .cl-det{display:flex;animation:mn-in .22s ease-out both}
+/* ---- 28/11 audit of the 35 screens: contrast on cream cards, overflow, missing automation styles ---- */
+/* tabs: wrap instead of hiding the last tab behind the edge (Character has six) */
+.gp-sheet .gp-tabs{flex-wrap:wrap;overflow:visible;row-gap:6px;scroll-snap-type:none}
+.gp-sheet .gp-qty{flex-wrap:wrap;overflow:visible;row-gap:6px}
+/* travel map / hunting rows: full width, two-line sub text, readable right-hand tag (the old tag colours were made for a dark window) */
+.gp-sheet .gp-mob{width:100%;box-sizing:border-box;margin:0}
+.gp-sheet .gp-body>.gp-mob{margin-bottom:7px}
+.gp-sheet .gp-mob>span{min-width:0}
+.gp-sheet .gp-mob small{opacity:1;color:var(--mut);white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.gp-sheet .gp-mob em{flex:none;opacity:1;color:var(--mut);font-style:normal;font-weight:800;letter-spacing:.08em}
+.gp-sheet .gp-mob em.good{color:var(--acc2)}.gp-sheet .gp-mob em.bad{color:var(--red)}
+/* requirement chips of the class skill tree */
+.gp-sheet .sb-req{background:rgba(176,52,42,.14);color:#8f2a22;border:1px solid rgba(176,52,42,.38);font-weight:700}
+.gp-sheet .sb-req.ok{background:rgba(29,118,86,.14);color:#14583f;border-color:rgba(29,118,86,.45)}
+/* rows with a control on the right: the text column shrinks, the control never does (the toggle knob was squeezed out of its track) */
+.gp-sheet .gs-row>div:first-child{flex:1 1 auto;min-width:0}
+.gp-sheet .gs-row>.gs-toggle,.gp-sheet .gs-row>.gs-seg,.gp-sheet .gs-row>.gs-range{flex:none}
+.gp-sheet .gs-seg{flex-wrap:wrap;justify-content:flex-end}
+.gp-sheet .gs-row small{opacity:1;color:var(--mut)}
+/* Automation: quick-slot cards (the markup existed, the styles did not, so title and sub line ran together) */
+.gp-sheet .au-slot{display:flex;flex-direction:column;gap:8px;padding:10px 12px;margin-bottom:10px}
+.au-slot-h{display:flex;align-items:center;gap:10px}
+.au-slot-h>div{flex:1;min-width:0}
+.au-slot-h b{display:block;font-size:14px;line-height:1.2}
+.au-slot-h small{display:block;margin-top:2px;font-size:11px;line-height:1.3;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.au-slot-h em{flex:none;font-style:normal;font-weight:800;font-size:12px;color:var(--acc2)}.au-slot-h em.low{color:var(--red)}
+.au-ico{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.45);border:1.5px solid var(--c,#8c5a12);color:var(--c,#8c5a12)}
+.au-ico svg{width:20px;height:20px}
+.au-btns{display:flex;flex-wrap:wrap;gap:7px}
+.au-list{display:flex;flex-direction:column;gap:6px}
+.gp-sheet .au-it{display:block;width:100%;text-align:left;padding:8px 10px;border-radius:8px;border:1.5px solid rgba(70,54,28,.35);background:rgba(255,252,242,.5);color:var(--tx)}
+.gp-sheet .au-it b{display:block;font-size:13px}.gp-sheet .au-it small{display:block;font-size:11px;color:var(--mut)}
+.gp-sheet .au-it.on{border-color:#c9a24f;background:rgba(255,236,170,.55)}
 @media (prefers-reduced-motion:reduce){.gp-sheet,.gp-body>*,.cl-ptr,.cl-det{animation:none}.gp-body{scroll-behavior:auto}}
