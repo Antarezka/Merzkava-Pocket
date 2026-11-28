@@ -73,6 +73,60 @@ The HTML is supplied inside Claude's session and is intentionally **not stored i
 
 The repository branch is the current Pocket app/RPG implementation and integration workspace; the supplied HTML remains the authoritative design reference for the new RPG.
 
+## RPG design and development source-of-truth — mandatory
+
+The RPG implementation must follow the user's current Merzkava documentation hierarchy. These sources have different responsibilities and must not be merged into one authority:
+
+### 1. V19 — Master Design Reference (design authority)
+
+Use the exact current master document:
+
+`V19_Merzkava_Master_Design_Reference_V20_Synced_2026-11-28.html`
+
+V19 is the authoritative source for approved RPG design and canon, including:
+
+- Game systems, mechanics, rules, progression, and system relationships.
+- Character classes, abilities, equipment, resources, combat, survival, and world/gameplay behaviour.
+- Approved UI/UX and visual specifications.
+- The V20-synchronized design clarifications incorporated into the V19 master.
+
+When implementing an RPG feature, inspect the relevant V19 section and follow its current approved requirements. Do not substitute older drafts, legacy Pocket gameplay, RP-only rules, assumptions, or unapproved suggestions for V19. If a later explicit owner decision changes a V19 rule, follow that decision and record the discrepancy rather than silently rewriting unrelated canon.
+
+### 2. V20 — Development Tracker (implementation-status authority)
+
+Use the latest user-provided archive:
+
+`13_V20_DEV_TRACKER.zip`  
+(containing `13_V20_DEV_TRACKER.md`)
+
+This exact latest archive is the active Development Tracker. Do not substitute an older duplicate or earlier V20 tracker file found elsewhere.
+
+V20 governs:
+
+- Stable task IDs and task breakdown.
+- Current implementation status and progress.
+- What is currently being worked on, what exists, what remains, and the next action.
+- Acceptance criteria, test evidence, blockers, and completion reporting.
+
+Keep implementation status separate from design intent. A feature being specified in V19 does not mean it has been implemented. Do not mark a task DONE/VERIFIED merely because code or a mock-up exists; use the tracker's status rules and require actual validation evidence.
+
+### 3. How V19 and V20 must work together
+
+- **V19 answers: what should the RPG be and how should it behave?**
+- **V20 answers: what has actually been implemented, what is in progress, and what remains to be done or tested?**
+- Implement against V19; plan, track, test, and report against the latest V20.
+- Do not copy transient task statuses, progress notes, or test evidence into V19 as design requirements.
+- Do not treat V20 task descriptions as permission to alter approved V19 design.
+- If V19 and V20 appear inconsistent, inspect the latest owner-approved context. Preserve V19 as design authority and V20 as progress authority; flag unresolved conflicts instead of guessing.
+- Before starting a task, locate its V20 task ID (or create/record a properly scoped task in V20 if one does not exist), inspect its corresponding V19 requirement, then inspect the current `rpg/wip-v15` implementation.
+- After work, update the relevant V20 task with truthful status, remaining work, and test evidence. Do not update the V19 master merely to record development progress.
+
+### 4. Keep Pocket integration scope separate from RPG design scope
+
+This handoff governs the Pocket integration boundary and branch selection. It does not replace V19 or V20 and does not authorize changing RPG design to fit legacy Pocket gameplay.
+
+The existing Pocket app flow described above remains unchanged. Integrate the RPG through its existing Game destination while preserving the RPG's V19-defined design and tracking implementation through V20.
+
 ## Replacement integration gate
 
 1. Inspect the current `rpg/wip-v15` branch and identify its current Game-menu route, app shell, RPG files, entry point, assets, dependencies, and launch/return flow before editing.
