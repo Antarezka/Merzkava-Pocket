@@ -6,6 +6,8 @@
   position:relative;max-height:88%;min-height:56%;border:0;border-radius:20px 20px 0 0;box-shadow:0 -10px 36px rgba(0,0,0,.6),inset 0 2px 0 rgba(242,233,211,.35),inset 0 0 0 1px rgba(201,162,79,.35);color:var(--tx);
   background:linear-gradient(rgba(4,18,22,.42),rgba(4,18,22,.12) 38%,rgba(4,18,22,.46)),var(--i-paint) center bottom/cover no-repeat,#0b2f37;animation:gp-up .28s cubic-bezier(.2,.9,.25,1);backdrop-filter:none;-webkit-backdrop-filter:none;overflow:hidden}
 .gp-sheet::before{content:"";position:absolute;inset:0;background:var(--i-washi) 0 0/140px;opacity:.07;mix-blend-mode:soft-light;pointer-events:none}
+/* sakura at the X corner restored on the owner's word of 29/11 12:54 ("biar gak terlalu polos"); decoration only, never takes touches */
+.gp-sheet::after{content:"";position:absolute;right:-6px;top:-14px;width:70px;height:63px;background:var(--i-sakura) center/contain no-repeat;opacity:.95;pointer-events:none;filter:drop-shadow(0 2px 2px rgba(0,0,0,.4))}
 .gp-sheet>*{position:relative;z-index:1}
 .gp-grab{background:rgba(242,233,211,.4);height:4px;width:46px}
 .gp-head{padding:8px 14px 8px 16px;gap:10px;background:linear-gradient(90deg,rgba(5,22,27,.92),rgba(8,32,38,.35));border-bottom:1px solid rgba(201,162,79,.5)}
