@@ -12,29 +12,33 @@ import { gateOf, gateReady, cult, SAT, title as realmTitle } from "./data/realms
 import { KINDS, autoRec, slotInfo } from "./auto.js";
 
 const fmt = (n) => (Math.round(n * 100) / 100).toString();
+const fmtPow = (n) => (n >= 999950 ? (n / 1e6).toFixed(1).replace(/\.0$/, "") + "M" : n >= 1e4 ? (n / 1e3).toFixed(1).replace(/\.0$/, "") + "k" : String(n));   // Battle Power in the small plate slot: 12.3k above 9,999
 const rgbOf = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
 export function buildHud({ h, hud, eco, audio, api, getEngine }) {
   const log = []; let tab = "quest", open = true, avatarKey = "";
   const mk = (tag, cls, ...kids) => h(tag, { class: cls }, ...kids);
   // ---- name plate: portrait in the disc, flexible name, Day, HP / Qi / Satiety (dark cover over the empty part + patch for the baked "100 %"), clock chip, AWAKEN / realm tag
-  const av = h("canvas", { class: "hd-av", width: 128, height: 128 }), nm = mk("b", "hd-nm", eco.state.profile.name), dayT = mk("span", "hd-day", ""), clkT = mk("span", "hd-clk", ""), tagT = mk("span", "hd-tag", "");
+  // Day panel (top-right corner, brown): "Day" at the left, six odometer cells with thin dividers, a divider, then the cycle counter x that fills when the six digits are full (Day 1,000,000 shows 000000 | 1)
+  const dayDig = Array.from({ length: 6 }, () => h("i", { class: "hd-dc" })), dayX = mk("span", "hd-dx", ""); let dayLast = -1;
+  const av = h("canvas", { class: "hd-av", width: 128, height: 128 }), nm = mk("b", "hd-nm", eco.state.profile.name), dayT = mk("div", "hd-day", mk("span", "hd-dl", "Day"), mk("span", "hd-dg", ...dayDig), mk("b", "hd-dv", ""), dayX), pwT = mk("span", "hd-pw", ""), clkT = mk("span", "hd-clk", ""), tagT = mk("span", "hd-tag", "");
   const bar = (cls) => { const t = mk("em", ""); return { t, el: mk("div", "hd-bar full " + cls, mk("i", "hd-cov"), mk("i", "hd-pp"), t) }; };
   const hpB = bar("hp"), qiB = bar("qi"), satB = bar("sat");
-  const hero = mk("div", "hd-hero hd-keep", mk("div", "hd-avw", av), mk("i", "hd-nart"), nm, dayT, hpB.el, qiB.el, satB.el, clkT, tagT);
+  const hero = mk("div", "hd-hero hd-keep", mk("div", "hd-avw", av), mk("i", "hd-nart"), nm, pwT, hpB.el, qiB.el, satB.el, clkT, tagT);
   hero.addEventListener("click", () => { audio.tap(); api.openCharacter(); });
   const lvB = mk("b", "hd-lvb", "1"), lvD = mk("div", "hd-lvd hd-keep", lvB);
   // text must always fit: shrink the font step by step down to a floor, then ellipsis (full text stays in the title). Re-fits when the HUD box resizes.
   const shrink = (el, min = 8, step = 0.5) => { el.title = el.textContent; el.style.fontSize = ""; let px = parseFloat(getComputedStyle(el).fontSize) || 12, g = 0; while (el.scrollWidth > el.clientWidth && px > min && g++ < 40) { px -= step; el.style.fontSize = px + "px"; } };
+  const setDay = (d) => { if (d === dayLast) return; dayLast = d; const x = Math.floor(d / 1e6), t = String(d % 1e6).padStart(6, "0"), lead = t.search(/[1-9]/); dayDig.forEach((c, i) => { c.textContent = t[i]; c.classList.toggle("z", lead < 0 || i < lead); }); dayX.textContent = x > 0 ? String(x) : ""; dayX.classList.toggle("on", x > 0); dayT.title = `Day ${d.toLocaleString("en")}` + (x ? ` · cycle ${x}` : ""); dayT.setAttribute("aria-label", dayT.title); };
   const fits = [];
   const mkFit = (el, min = 8, step = 0.6) => { let last = null; const run = (txt) => { last = txt; el.textContent = txt; el.title = txt; el.style.fontSize = ""; let px = parseFloat(getComputedStyle(el).fontSize) || 12, g = 0; while (el.scrollWidth > el.clientWidth && px > min && g++ < 40) { px -= step; el.style.fontSize = px + "px"; } }; const f = (txt) => { if (txt !== last) run(txt); }; f.refit = () => { if (last != null) run(last); }; fits.push(f); return f; };
-  const fitName = mkFit(nm, 8, 0.75), fitDay = mkFit(dayT, 6.5, 0.4), fitTag = mkFit(tagT, 6, 0.4);
+  const fitName = mkFit(nm, 8, 0.75), fitPw = mkFit(pwT, 6.5, 0.4), fitTag = mkFit(tagT, 6, 0.4);
   // ---- bottom edge: thin EXP bar
   const xpI = h("i"), exp = mk("div", "hd-exp hd-keep", mk("s", "", xpI, mk("u", ""))), xpT = { set textContent(v) { exp.setAttribute("aria-label", "EXP " + v); exp.title = v; } };
   // ---- minimap: live map under the ring, HOME plate + coordinate plate patched
   const mm = h("canvas", { class: "hd-mm", width: 168, height: 168 }), zName = mk("b", "", ""), zLv = mk("small", "", "");
   const zPlate = mk("div", "hd-zone", zName), zXY = mk("div", "hd-xyp", zLv);
-  const mini = mk("div", "hd-mini hd-keep", mk("div", "hd-mmf", mm), mk("i", "hd-mart"), zPlate, zXY); mini.addEventListener("click", () => { audio.tap(); api.openMap(); });
+  const mini = mk("div", "hd-mini hd-keep", mk("div", "hd-mmf", mm), mk("i", "hd-mart"), zPlate, zXY, dayT); mini.addEventListener("click", () => { audio.tap(); api.openMap(); });
   const fitZone = mkFit(zName, 7, 0.6), fitXY = mkFit(zLv, 7, 0.4); { const ro = typeof ResizeObserver === "function" ? new ResizeObserver(() => fits.forEach((f) => f.refit())) : null; ro?.observe(hud); }
   // ---- quest panel: three art states cross-fade; body paper patch + live rows (scroll, snap); chevron folds the panel; claim badge on the Quest tab
   const TABS = [["quest", "Quest"], ["hero", "Stats"], ["log", "Log"]];
@@ -138,7 +142,7 @@ export function buildHud({ h, hud, eco, audio, api, getEngine }) {
     hero.classList.toggle("gated", ready); fitTag(ready ? (gate === "awaken" ? "AWAKEN" : gate === "slot1" ? "ABSORB" : "BREAK") : realmTitle(hr.lv).split(" · ")[0].toUpperCase());
     setBar(hpB, "hp", hr.hp / st.maxHp); { const q = hr.qi ?? st.qiCap; setBar(qiB, "qi", q / st.qiCap); }
     { const sat = Math.max(0, Math.min(100, cu.sat ?? 100)); setBar(satB, "sat", sat / 100); satB.el.classList.toggle("low", sat <= SAT.low && sat > 0); }
-    fitDay(`Day ${dayIndex(sim) + 1}`); setT(clkT, "clk", `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(Math.floor(m % 60)).padStart(2, "0")}`);
+    setDay(dayIndex(sim) + 1); fitPw(fmtPow(powerOf(st))); setT(clkT, "clk", `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(Math.floor(m % 60)).padStart(2, "0")}`);
     const q = eco.questList(), claim = q.some((x) => x.done && !x.claimed); dot.classList.toggle("gm-hidden", !claim); badge.classList.toggle("hot", claim);
     if (e) {
       const w = e.world, z = zoneById(e.areaId), an = AREA_NAMES[e.areaId] || "Area"; fitZone(an); fitXY(`X:${Math.floor(e.player.x / w.tile)} Y:${Math.floor(e.player.y / w.tile)}`); zPlate.title = z ? `${an} · Lv ${z.lv[0]}–${z.lv[1]}` : `${an} · Safe area`; drawAvatar(); minimap(e);   /* coordinates only (readable at every width); the level range is in the plate tooltip and the area banner */

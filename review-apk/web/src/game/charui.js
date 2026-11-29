@@ -2,11 +2,11 @@
 // the absorption ticker (satiety, upkeep, Aura Repulsion interruptions, breakthrough) and the developer helpers for all of it.
 // Installed by ui.js: installCharPanels({ api, h, open, close, eco, audio, cat, getEngine, layer, hud }).
 import { getHero, expToNext, addExp, ROSTER, MAX_LEVEL } from "./data/mobs.js";
-import { statsOf, pointsOf } from "./data/progression.js";
+import { statsOf, pointsOf, powerOf } from "./data/progression.js";
 import { activeClass, classRec, CLASS, skillsOfClass, isUnlocked, addBooks, SKILL } from "./data/skills.js";
 import { REALMS, STAGES, stageRange, realmOf, stageOf, title, cult, gateOf, passedOf, ROUTES, RARITY, rollInnateOrigin, mutateInnateOrigin, awaken, expMax, gateReady, REQUIRE_MAX_EXP_AWAKEN, elementOf, gradeOf, originAbility, partOf, gradeYears, SAT, foodList, foodCount, eat, satOf,
   canAbsorb, startAbsorb, tickAbsorb, resolveAura, abortAbsorb, upkeepsNeeded, absorbMin, tickSatiety, rollBeastOrigin, targetSlot, slotStates, absorbDays, BEAST_CATS, BEAST_TRAITS } from "./data/realms.js";
-import { realMsToSimMin, simMinToRealMs } from "./data/clock.js";
+import { realMsToSimMin, simMinToRealMs, dayIndex } from "./data/clock.js";
 import { createAura } from "./aura.js";
 
 const fmt = (n) => (Math.round(n * 100) / 100).toString();
@@ -54,7 +54,7 @@ export function installCharPanels({ api, h, open, close, eco, audio, music, getO
 
   function ov(hr, c, redraw) {
     const st = statsOf(eco), gate = gateOf(eco), need = expToNext(hr.lv), cls = activeClass(eco), bound = c.slots.filter(Boolean).length, rar = c.innate && RARITY[c.innate.rarity];
-    return [h("div", { class: "cu-hero" }, h("div", null, h("b", null, eco.state.profile.name), h("small", null, `Level ${hr.lv} · ${title(hr.lv)}`)), h("span", { class: "cu-pw" }, "⚔ " + Math.round(st.atk * 12 + st.maxHp * 0.35))),
+    return [h("div", { class: "cu-hero" }, h("div", null, h("b", null, eco.state.profile.name), h("small", null, `Level ${hr.lv} · ${title(hr.lv)}`)), h("span", { class: "cu-pw" }, "⚔ " + powerOf(st))),
       bar(Math.min(1, hr.exp / need), gate && gateReady(eco) ? "#ff9f4a" : "var(--acc)"), h("p", { class: "gc-note" }, gate && !gateReady(eco) ? `EXP ${Math.floor(hr.exp)} / ${need} — ${gate === "awaken" ? "awakening" : gate === "slot1" ? "Slot 1" : "the breakthrough"} needs EXP MAX at the level cap. Keep hunting.` : gate === "awaken" ? `EXP ${Math.floor(hr.exp)} banked — awaken your Origin at the Awakening Facility (Village) first.` : gate === "slot1" ? `EXP ${Math.floor(hr.exp)} banked — Guanghuan Slot 1 is open. Hunt an Origin Beast, absorb its Origin, and Guanghuan Initiate (Lv 2) opens.` : gate === "break" ? `Realm cap. EXP ${Math.floor(hr.exp)} is banked and will carry over after the breakthrough.` : `EXP ${Math.floor(hr.exp)} / ${need}`),
       kv("Awakening", c.innate ? "Awakened · record on file" : "Not Awakened", c.innate ? "var(--acc2)" : null), kv("Origin", c.innate ? `${c.innate.name} · ${rar.name}` : "Undiscovered", rar?.col),
       kv("Cultivation", hr.lv <= 1 ? (c.innate ? "Awakened · no Guanghuan Realm yet" : "Not Awakened · no Guanghuan Realm") : `${REALMS[realmOf(hr.lv).n - 1].name} · ${STAGES[stageOf(hr.lv)]}`), kv("Class", cls ? cls.name : "Unclassed"), kv("Guanghuan", `${bound} / 9 bound`),
@@ -103,9 +103,11 @@ export function installCharPanels({ api, h, open, close, eco, audio, music, getO
     return [kv("Current class", a ? a.name : "Unclassed"), ...(r.owned.length ? [h("div", { class: "gs-sec" }, "ACQUIRED"), ...r.owned.map((id) => kv(CLASS[id].name, id === r.active ? "Active" : "Owned", id === r.active ? "var(--acc2)" : null))] : []),
       h("p", { class: "gc-note" }, "Classes are acquired and changed only through the Class Change NPC in the Village — not from this menu. Your Class Skill Tree shows the active class only."), a ? h("button", { class: "gm-btn alt sm", onclick: () => { audio.tap(); api.openSkills("book"); } }, "OPEN CLASS SKILL TREE") : null];
   }
+  const dayNo = () => dayIndex(eco.now()) + 1;   // the HUD Day panel: six digits + cycle counter
   const ACH = [["First Blood", "Defeat a monster.", (hr) => (hr.kills || 0) >= 1], ["Hundred Slain", "Defeat 100 monsters.", (hr) => (hr.kills || 0) >= 100], ["Thousand Slain", "Defeat 1,000 monsters.", (hr) => (hr.kills || 0) >= 1000],
     ["Awakened", "Awaken your Origin.", () => !!C().innate], ["Meridian Walker", "Activate 10 Meridian nodes.", (hr) => (hr.nodes || []).length >= 10], ["Bestiary Page", "Record 15 different monsters.", (hr) => Object.keys(hr.dex || {}).length >= 15],
-    ["Origin Bearer", "Hold a Origin.", () => !!(C().pending || C().absorb || C().slots.some(Boolean))], ["First Breakthrough", "Break through to the second realm.", () => passedOf(eco) >= 1], ["Disciple", "Walk a class path.", () => !!activeClass(eco)], ["Level 50", "Reach Level 50.", (hr) => hr.lv >= 50]];
+    ["Origin Bearer", "Hold a Origin.", () => !!(C().pending || C().absorb || C().slots.some(Boolean))], ["First Breakthrough", "Break through to the second realm.", () => passedOf(eco) >= 1], ["Disciple", "Walk a class path.", () => !!activeClass(eco)], ["Level 50", "Reach Level 50.", (hr) => hr.lv >= 50],
+    ["Week Lived", "Live to Day 7.", () => dayNo() >= 7], ["One Year", "Live to Day 365.", () => dayNo() >= 365], ["Full Cycle", "Fill the Day counter: all six digits full, the cycle counter starts (Day 1,000,000).", () => dayNo() >= 1000000]];
   function ach(hr) { const done = ACH.filter(([, , f]) => f(hr)).length; return [h("div", { class: "gs-sec" }, `ACHIEVEMENTS · ${done} / ${ACH.length}`), ...ACH.map(([n, d, f]) => { const ok = f(hr); return h("div", { class: "gp-card cu-ach" + (ok ? " ok" : "") }, h("span", null, ok ? "✓" : "·"), h("div", null, h("h4", null, n), h("p", null, d))); })]; }
 
   function beginAbsorb() {

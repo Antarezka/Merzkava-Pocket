@@ -16,9 +16,20 @@
 .hd-hero{position:absolute;left:calc(var(--u)*22);top:calc(var(--sa-t) + var(--u)*17);width:calc(var(--u)*393);height:calc(var(--u)*156);pointer-events:auto}
 .hd-nart,.hd-mart{position:absolute;inset:0;background:var(--i-name) 0 0/100% 100% no-repeat;pointer-events:none}
 .hd-avw{position:absolute;left:calc(var(--u)*25.4);top:calc(var(--u)*19.4);width:calc(var(--u)*108);height:calc(var(--u)*108);border-radius:50%;overflow:hidden;background:#264f61}.hd-av{display:block;width:100%;height:100%}
-.hd-nm,.hd-day,.hd-clk,.hd-tag{position:absolute;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:var(--sf);font-style:italic;font-weight:700;pointer-events:none}
-.hd-nm{left:calc(var(--u)*150);top:calc(var(--u)*12);width:calc(var(--u)*132);height:calc(var(--u)*36);line-height:calc(var(--u)*36);font-size:max(11px,calc(var(--u)*26));color:var(--ink)}
-.hd-day{left:calc(var(--u)*283);top:calc(var(--u)*14);width:calc(var(--u)*62);height:calc(var(--u)*32);line-height:calc(var(--u)*32);text-align:right;font-size:max(8px,calc(var(--u)*19));color:var(--ink);overflow:visible}
+.hd-nm,.hd-pw,.hd-clk,.hd-tag{position:absolute;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:var(--sf);font-style:italic;font-weight:700;pointer-events:none}
+.hd-nm{left:calc(var(--u)*150);top:calc(var(--u)*12);width:calc(var(--u)*120);height:calc(var(--u)*36);line-height:calc(var(--u)*36);font-size:max(11px,calc(var(--u)*26));color:var(--ink)}
+/* Battle Power (icon + number, same formula as the Stats tab) sits in the plate slot the Day text used to occupy (owner 29/11 07:44) */
+.hd-pw{left:calc(var(--u)*272);top:calc(var(--u)*14);width:calc(var(--u)*73);height:calc(var(--u)*32);line-height:calc(var(--u)*32);text-align:right;font-size:max(8px,calc(var(--u)*19));color:var(--ink);overflow:visible}
+.hd-pw::before{content:"";display:inline-block;width:1.05em;height:1.05em;margin-right:.2em;vertical-align:-.17em;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='%231b130d' stroke-linecap='round'%3E%3Cpath d='M4 4l12 12M20 4L8 16' stroke-width='2'/%3E%3Cpath d='M13.2 18.8l5.6-5.6M10.8 18.8L5.2 13.2' stroke-width='2.2'/%3E%3Cpath d='M16 16l3.6 3.6M8 16l-3.6 3.6' stroke-width='2.4'/%3E%3C/g%3E%3Cg fill='%231b130d'%3E%3Ccircle cx='20.4' cy='20.4' r='1.4'/%3E%3Ccircle cx='3.6' cy='20.4' r='1.4'/%3E%3C/g%3E%3C/svg%3E") center/contain no-repeat}
+/* Day (owner 29/11 13:01): long brown panel in the top-right corner of the screen — "Day" left, six odometer digits with thin dividers, a divider, then x = cycle counter that fills when the digits are full. Child of the minimap group, so a tap passes to the minimap (opens the map). */
+.hd-day{position:absolute;left:calc(var(--u)*-44);top:calc(var(--u)*-35);width:calc(var(--u)*238);height:calc(var(--u)*30);box-sizing:border-box;display:flex;align-items:center;gap:calc(var(--u)*7);padding:0 calc(var(--u)*8) 0 calc(var(--u)*12);background:linear-gradient(#7b5533,#4b3019 55%,#38220f);border:max(1px,calc(var(--u)*2)) solid #d2a85a;border-radius:calc(var(--u)*7);box-shadow:inset 0 1px 0 rgba(255,226,170,.35),0 2px 0 rgba(0,0,0,.5);color:#f6e7c4;font-family:var(--sf);font-style:italic;font-weight:700;pointer-events:auto;white-space:nowrap}
+.hd-dl{flex:1;min-width:0;font-size:max(9px,calc(var(--u)*20));line-height:1;text-shadow:var(--ol)}
+.hd-dg,.hd-dx{display:flex;flex:none;align-items:center;justify-content:center;height:calc(var(--u)*21);border:max(1px,calc(var(--u)*1.5)) solid rgba(0,0,0,.4);border-radius:calc(var(--u)*4);background:rgba(28,13,4,.6);overflow:hidden}
+.hd-dc,.hd-dx{font:700 max(8px,calc(var(--u)*17))/1 var(--hf);font-style:normal;font-variant-numeric:tabular-nums;color:#ffe9b5;text-shadow:var(--ol)}
+.hd-dc{flex:none;width:calc(var(--u)*15);text-align:center}.hd-dc+.hd-dc{border-left:max(1px,calc(var(--u)*1)) solid rgba(255,214,150,.22)}   /* thin digit divider */
+.hd-dc.z{color:rgba(255,233,181,.3);text-shadow:none}
+.hd-dv{flex:none;width:max(1px,calc(var(--u)*2));height:calc(var(--u)*19);background:#d2a85a;opacity:.75}
+.hd-dx{min-width:calc(var(--u)*30);padding:0 calc(var(--u)*4);box-sizing:border-box}.hd-dx:not(.on){color:transparent}
 .hd-clk{left:calc(var(--u)*174.5);top:calc(var(--u)*127.5);width:calc(var(--u)*58);height:calc(var(--u)*20.5);line-height:calc(var(--u)*20.5);text-align:center;font-size:max(8px,calc(var(--u)*18));color:#f3ead2;text-shadow:var(--ol);overflow:visible}
 .hd-tag{left:calc(var(--u)*241);top:calc(var(--u)*129.5);width:calc(var(--u)*74);height:calc(var(--u)*16.5);line-height:calc(var(--u)*16.5);text-align:center;font-size:max(7px,calc(var(--u)*15));letter-spacing:.02em;color:var(--ink)}
 .hd-hero.gated .hd-tag{animation:hd-pop 1.6s ease-in-out infinite}
@@ -36,7 +47,7 @@
 .hd-lvb{font:italic 700 max(10px,calc(var(--u)*22))/1 var(--sf);color:#fff;text-shadow:var(--ol);white-space:nowrap}.hd-lvd.l3 .hd-lvb{font-size:max(9px,calc(var(--u)*19))}
 
 /* ---- minimap: live map under the ring, HOME / coordinate plates patched */
-.hd-mini{position:absolute;left:calc(var(--u)*738);top:calc(var(--sa-t) + var(--u)*13);width:calc(var(--u)*194);height:calc(var(--u)*220);pointer-events:auto}
+.hd-mini{position:absolute;left:calc(var(--u)*738);top:calc(var(--sa-t) + var(--u)*39);width:calc(var(--u)*194);height:calc(var(--u)*220);pointer-events:auto}
 .hd-mart{background-image:var(--i-mini)}
 .hd-mmf{position:absolute;left:calc(var(--u)*31.3);top:calc(var(--u)*21.15);width:calc(var(--u)*138);height:calc(var(--u)*138);border-radius:50%;overflow:hidden;background:#2a2a26;box-shadow:inset 0 0 calc(var(--u)*8) rgba(0,0,0,.55)}.hd-mm{display:block;width:100%;height:100%}
 .hd-mmf::after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:inset 0 0 calc(var(--u)*7) calc(var(--u)*1) rgba(10,24,30,.65);pointer-events:none}
@@ -46,7 +57,7 @@
 .hd-xyp{left:calc(var(--u)*28);top:calc(var(--u)*198.5);width:calc(var(--u)*135);height:calc(var(--u)*18)}.hd-xyp small{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;text-align:center;white-space:nowrap;font:italic 700 max(8px,calc(var(--u)*15))/1.1 var(--sf);color:#f3ead2;text-shadow:var(--ol)}
 
 /* ---- mob plates (right edge) */
-.hd-targets{position:absolute;right:calc(var(--u)*12);top:calc(var(--sa-t) + var(--u)*245);width:calc(var(--u)*300);display:flex;flex-direction:column;pointer-events:none}
+.hd-targets{position:absolute;right:calc(var(--u)*12);top:calc(var(--sa-t) + var(--u)*271);width:calc(var(--u)*300);display:flex;flex-direction:column;pointer-events:none}
 .hd-t{position:relative;flex:none;height:calc(var(--u)*57.5);margin-bottom:calc(var(--u)*-6);display:flex;align-items:center;gap:calc(var(--u)*7);padding:0 calc(var(--u)*24) 0 calc(var(--u)*40);background:var(--i-mob) 0 0/100% 100% no-repeat;pointer-events:auto;animation:hd-in .28s var(--ease)}
 .hd-td{flex:none;width:max(16px,calc(var(--u)*34));height:max(16px,calc(var(--u)*34));border-radius:50%;background:#2a1612 center/cover no-repeat;box-shadow:0 0 0 max(1px,calc(var(--u)*2)) #f0d9a8,0 0 0 max(2px,calc(var(--u)*4)) #1a0d0d;margin-left:calc(var(--u)*-4)}.hd-t.sub .hd-td{border-radius:20%}.hd-t.boss .hd-td{border-radius:20%;box-shadow:0 0 0 max(1px,calc(var(--u)*2)) #ffd98a,0 0 0 max(2px,calc(var(--u)*4)) #7a1a10}
 .hd-t b{flex:none;font:800 max(9.5px,calc(var(--u)*23))/1 var(--hf);font-style:italic;color:#ffd98a;text-shadow:var(--ol)}
