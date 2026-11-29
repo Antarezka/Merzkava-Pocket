@@ -3536,32 +3536,32 @@
    9
   ],
   "reaper.flash": [
-   "s5",
-   10
+   "rpr1",
+   2
   ],
   "reaper.step": [
-   "s5",
-   19
+   "rpr1",
+   9
   ],
   "reaper.moon": [
-   "s1U",
-   57
+   "rpr1",
+   15
   ],
   "reaper.ult1": [
-   "s5",
-   14
+   "rpr2",
+   26
   ],
   "reaper.ult2": [
-   "s5",
-   31
+   "rpr2",
+   15
   ],
   "reaper.ult3": [
-   "s5",
-   30
+   "rpr2",
+   10
   ],
   "reaper.ult4": [
-   "s5",
-   34
+   "rpr1",
+   12
   ],
   "monk.sweep": [
    "mnk",
@@ -3760,8 +3760,8 @@
    23
   ],
   "class.reaper": [
-   "s5",
-   4
+   "rpr1",
+   1
   ],
   "class.monk": [
    "mnk",
@@ -3871,6 +3871,6 @@
   }
  },
  "notes": [
-  "29 Nov 2026: eight new sheets from the owner (Saviour Scriptor x3, Monk, Reaper x2, Ghost Needle, universal passive) cut to 96 px circles with tools/slice_sheet.py; Monk, Ghost Needle and class.scriptor are wired in used_in_game; Reaper is NOT wired (the set is a scythe / grim-reaper theme but the Reaper class is the straight double-edged-sword user - owner to decide, ledger Q-28)."
+  "29 Nov 2026: eight new sheets from the owner (Saviour Scriptor x3, Monk, Reaper x2, Ghost Needle, universal passive) cut to 96 px circles with tools/slice_sheet.py; Monk, Ghost Needle, Reaper and class.scriptor are wired in used_in_game. Owner (message of 29 Nov 2026 18:12): the Reaper fights with a jian (straight double-edged sword) but its attack animation resembles a scythe, so the scythe / grim-reaper set is the right art for the Reaper."
  ]
 }
