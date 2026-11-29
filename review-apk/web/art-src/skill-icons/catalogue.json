@@ -6,7 +6,15 @@
   "s3": "support/heal/buff/debuff/taunt/counter/barrier/blessing, 8x8",
   "s4": "shuriken/grimoire/spear/staff/talisman/ink-brush/mixed/ultimates rows, 8x8",
   "s5": "sword skills 6x6",
-  "s6": "sword/palm/aura/seal/talisman/ultimate 6x8"
+  "s6": "sword/palm/aura/seal/talisman/ultimate 6x8",
+  "scr1": "Saviour Scriptor — grimoires / open books with element or seal motifs, 8x5",
+  "scr2": "Saviour Scriptor — mixed set: blades, silhouettes, lotus, heal cross, shield, talismans, yin-yang, hourglass, torii, 8x5",
+  "scr3": "Saviour Scriptor — mixed set: blades, hooded figures, eyes, mask, puppet, mirror, lotus, heal, shield, talismans, 8x5",
+  "mnk": "Monk — fists, palms, prayer beads, lotus, meditation, kicks, gourd, banner, 8x5",
+  "rpr1": "Reaper (sheet 1) — scythes, cloaked reapers, skulls, chains, coffin, hands, hourglass, 8x5",
+  "rpr2": "Reaper (sheet 2) — scythes, chains, skulls, ghosts, sword in chains, hourglass, coffin, 8x5",
+  "gn": "Ghost Needle — shuriken, needles, kunai, ninja silhouettes, fox mask, talisman tag, 8x5",
+  "pas": "Universal passive skills — books and scrolls with element / cultivation motifs, 6x8 (JPEG source 864x1152: icons are upscaled ~1.9x to 96 px, softer than the other sets)"
  },
  "icons": [
   {
@@ -1868,6 +1876,1646 @@
    "sheet": "s6",
    "index": 47,
    "file": "s6_47.webp"
+  },
+  {
+   "sheet": "scr1",
+   "index": 0,
+   "file": "scr1_00.webp"
+  },
+  {
+   "sheet": "scr1",
+   "index": 1,
+   "file": "scr1_01.webp"
+  },
+  {
+   "sheet": "scr1",
+   "index": 2,
+   "file": "scr1_02.webp"
+  },
+  {
+   "sheet": "scr1",
+   "index": 3,
+   "file": "scr1_03.webp"
+  },
+  {
+   "sheet": "scr1",
+   "index": 4,
+   "file": "scr1_04.webp"
+  },
+  {
+   "sheet": "scr1",
+   "index": 5,
+   "file": "scr1_05.webp"
+  },
+  {
+   "sheet": "scr1",
+   "index": 6,
+   "file": "scr1_06.webp"
+  },
+  {
+   "sheet": "scr1",
+   "index": 7,
+   "file": "scr1_07.webp"
+  },
+  {
+   "sheet": "scr1",
+   "index": 8,
+   "file": "scr1_08.webp"
+  },
+  {
+   "sheet": "scr1",
+   "index": 9,
+   "file": "scr1_09.webp"
+  },
+  {
+   "sheet": "scr1",
+   "index": 10,
+   "file": "scr1_10.webp"
+  },
+  {
+   "sheet": "scr1",
+   "index": 11,
+   "file": "scr1_11.webp"
+  },
+  {
+   "sheet": "scr1",
+   "index": 12,
+   "file": "scr1_12.webp"
+  },
+  {
+   "sheet": "scr1",
+   "index": 13,
+   "file": "scr1_13.webp"
+  },
+  {
+   "sheet": "scr1",
+   "index": 14,
+   "file": "scr1_14.webp"
+  },
+  {
+   "sheet": "scr1",
+   "index": 15,
+   "file": "scr1_15.webp"
+  },
+  {
+   "sheet": "scr1",
+   "index": 16,
+   "file": "scr1_16.webp"
+  },
+  {
+   "sheet": "scr1",
+   "index": 17,
+   "file": "scr1_17.webp"
+  },
+  {
+   "sheet": "scr1",
+   "index": 18,
+   "file": "scr1_18.webp"
+  },
+  {
+   "sheet": "scr1",
+   "index": 19,
+   "file": "scr1_19.webp"
+  },
+  {
+   "sheet": "scr1",
+   "index": 20,
+   "file": "scr1_20.webp"
+  },
+  {
+   "sheet": "scr1",
+   "index": 21,
+   "file": "scr1_21.webp"
+  },
+  {
+   "sheet": "scr1",
+   "index": 22,
+   "file": "scr1_22.webp"
+  },
+  {
+   "sheet": "scr1",
+   "index": 23,
+   "file": "scr1_23.webp"
+  },
+  {
+   "sheet": "scr1",
+   "index": 24,
+   "file": "scr1_24.webp"
+  },
+  {
+   "sheet": "scr1",
+   "index": 25,
+   "file": "scr1_25.webp"
+  },
+  {
+   "sheet": "scr1",
+   "index": 26,
+   "file": "scr1_26.webp"
+  },
+  {
+   "sheet": "scr1",
+   "index": 27,
+   "file": "scr1_27.webp"
+  },
+  {
+   "sheet": "scr1",
+   "index": 28,
+   "file": "scr1_28.webp"
+  },
+  {
+   "sheet": "scr1",
+   "index": 29,
+   "file": "scr1_29.webp"
+  },
+  {
+   "sheet": "scr1",
+   "index": 30,
+   "file": "scr1_30.webp"
+  },
+  {
+   "sheet": "scr1",
+   "index": 31,
+   "file": "scr1_31.webp"
+  },
+  {
+   "sheet": "scr1",
+   "index": 32,
+   "file": "scr1_32.webp"
+  },
+  {
+   "sheet": "scr1",
+   "index": 33,
+   "file": "scr1_33.webp"
+  },
+  {
+   "sheet": "scr1",
+   "index": 34,
+   "file": "scr1_34.webp"
+  },
+  {
+   "sheet": "scr1",
+   "index": 35,
+   "file": "scr1_35.webp"
+  },
+  {
+   "sheet": "scr1",
+   "index": 36,
+   "file": "scr1_36.webp"
+  },
+  {
+   "sheet": "scr1",
+   "index": 37,
+   "file": "scr1_37.webp"
+  },
+  {
+   "sheet": "scr1",
+   "index": 38,
+   "file": "scr1_38.webp"
+  },
+  {
+   "sheet": "scr1",
+   "index": 39,
+   "file": "scr1_39.webp"
+  },
+  {
+   "sheet": "scr2",
+   "index": 0,
+   "file": "scr2_00.webp"
+  },
+  {
+   "sheet": "scr2",
+   "index": 1,
+   "file": "scr2_01.webp"
+  },
+  {
+   "sheet": "scr2",
+   "index": 2,
+   "file": "scr2_02.webp"
+  },
+  {
+   "sheet": "scr2",
+   "index": 3,
+   "file": "scr2_03.webp"
+  },
+  {
+   "sheet": "scr2",
+   "index": 4,
+   "file": "scr2_04.webp"
+  },
+  {
+   "sheet": "scr2",
+   "index": 5,
+   "file": "scr2_05.webp"
+  },
+  {
+   "sheet": "scr2",
+   "index": 6,
+   "file": "scr2_06.webp"
+  },
+  {
+   "sheet": "scr2",
+   "index": 7,
+   "file": "scr2_07.webp"
+  },
+  {
+   "sheet": "scr2",
+   "index": 8,
+   "file": "scr2_08.webp"
+  },
+  {
+   "sheet": "scr2",
+   "index": 9,
+   "file": "scr2_09.webp"
+  },
+  {
+   "sheet": "scr2",
+   "index": 10,
+   "file": "scr2_10.webp"
+  },
+  {
+   "sheet": "scr2",
+   "index": 11,
+   "file": "scr2_11.webp"
+  },
+  {
+   "sheet": "scr2",
+   "index": 12,
+   "file": "scr2_12.webp"
+  },
+  {
+   "sheet": "scr2",
+   "index": 13,
+   "file": "scr2_13.webp"
+  },
+  {
+   "sheet": "scr2",
+   "index": 14,
+   "file": "scr2_14.webp"
+  },
+  {
+   "sheet": "scr2",
+   "index": 15,
+   "file": "scr2_15.webp"
+  },
+  {
+   "sheet": "scr2",
+   "index": 16,
+   "file": "scr2_16.webp"
+  },
+  {
+   "sheet": "scr2",
+   "index": 17,
+   "file": "scr2_17.webp"
+  },
+  {
+   "sheet": "scr2",
+   "index": 18,
+   "file": "scr2_18.webp"
+  },
+  {
+   "sheet": "scr2",
+   "index": 19,
+   "file": "scr2_19.webp"
+  },
+  {
+   "sheet": "scr2",
+   "index": 20,
+   "file": "scr2_20.webp"
+  },
+  {
+   "sheet": "scr2",
+   "index": 21,
+   "file": "scr2_21.webp"
+  },
+  {
+   "sheet": "scr2",
+   "index": 22,
+   "file": "scr2_22.webp"
+  },
+  {
+   "sheet": "scr2",
+   "index": 23,
+   "file": "scr2_23.webp"
+  },
+  {
+   "sheet": "scr2",
+   "index": 24,
+   "file": "scr2_24.webp"
+  },
+  {
+   "sheet": "scr2",
+   "index": 25,
+   "file": "scr2_25.webp"
+  },
+  {
+   "sheet": "scr2",
+   "index": 26,
+   "file": "scr2_26.webp"
+  },
+  {
+   "sheet": "scr2",
+   "index": 27,
+   "file": "scr2_27.webp"
+  },
+  {
+   "sheet": "scr2",
+   "index": 28,
+   "file": "scr2_28.webp"
+  },
+  {
+   "sheet": "scr2",
+   "index": 29,
+   "file": "scr2_29.webp"
+  },
+  {
+   "sheet": "scr2",
+   "index": 30,
+   "file": "scr2_30.webp"
+  },
+  {
+   "sheet": "scr2",
+   "index": 31,
+   "file": "scr2_31.webp"
+  },
+  {
+   "sheet": "scr2",
+   "index": 32,
+   "file": "scr2_32.webp"
+  },
+  {
+   "sheet": "scr2",
+   "index": 33,
+   "file": "scr2_33.webp"
+  },
+  {
+   "sheet": "scr2",
+   "index": 34,
+   "file": "scr2_34.webp"
+  },
+  {
+   "sheet": "scr2",
+   "index": 35,
+   "file": "scr2_35.webp"
+  },
+  {
+   "sheet": "scr2",
+   "index": 36,
+   "file": "scr2_36.webp"
+  },
+  {
+   "sheet": "scr2",
+   "index": 37,
+   "file": "scr2_37.webp"
+  },
+  {
+   "sheet": "scr2",
+   "index": 38,
+   "file": "scr2_38.webp"
+  },
+  {
+   "sheet": "scr2",
+   "index": 39,
+   "file": "scr2_39.webp"
+  },
+  {
+   "sheet": "scr3",
+   "index": 0,
+   "file": "scr3_00.webp"
+  },
+  {
+   "sheet": "scr3",
+   "index": 1,
+   "file": "scr3_01.webp"
+  },
+  {
+   "sheet": "scr3",
+   "index": 2,
+   "file": "scr3_02.webp"
+  },
+  {
+   "sheet": "scr3",
+   "index": 3,
+   "file": "scr3_03.webp"
+  },
+  {
+   "sheet": "scr3",
+   "index": 4,
+   "file": "scr3_04.webp"
+  },
+  {
+   "sheet": "scr3",
+   "index": 5,
+   "file": "scr3_05.webp"
+  },
+  {
+   "sheet": "scr3",
+   "index": 6,
+   "file": "scr3_06.webp"
+  },
+  {
+   "sheet": "scr3",
+   "index": 7,
+   "file": "scr3_07.webp"
+  },
+  {
+   "sheet": "scr3",
+   "index": 8,
+   "file": "scr3_08.webp"
+  },
+  {
+   "sheet": "scr3",
+   "index": 9,
+   "file": "scr3_09.webp"
+  },
+  {
+   "sheet": "scr3",
+   "index": 10,
+   "file": "scr3_10.webp"
+  },
+  {
+   "sheet": "scr3",
+   "index": 11,
+   "file": "scr3_11.webp"
+  },
+  {
+   "sheet": "scr3",
+   "index": 12,
+   "file": "scr3_12.webp"
+  },
+  {
+   "sheet": "scr3",
+   "index": 13,
+   "file": "scr3_13.webp"
+  },
+  {
+   "sheet": "scr3",
+   "index": 14,
+   "file": "scr3_14.webp"
+  },
+  {
+   "sheet": "scr3",
+   "index": 15,
+   "file": "scr3_15.webp"
+  },
+  {
+   "sheet": "scr3",
+   "index": 16,
+   "file": "scr3_16.webp"
+  },
+  {
+   "sheet": "scr3",
+   "index": 17,
+   "file": "scr3_17.webp"
+  },
+  {
+   "sheet": "scr3",
+   "index": 18,
+   "file": "scr3_18.webp"
+  },
+  {
+   "sheet": "scr3",
+   "index": 19,
+   "file": "scr3_19.webp"
+  },
+  {
+   "sheet": "scr3",
+   "index": 20,
+   "file": "scr3_20.webp"
+  },
+  {
+   "sheet": "scr3",
+   "index": 21,
+   "file": "scr3_21.webp"
+  },
+  {
+   "sheet": "scr3",
+   "index": 22,
+   "file": "scr3_22.webp"
+  },
+  {
+   "sheet": "scr3",
+   "index": 23,
+   "file": "scr3_23.webp"
+  },
+  {
+   "sheet": "scr3",
+   "index": 24,
+   "file": "scr3_24.webp"
+  },
+  {
+   "sheet": "scr3",
+   "index": 25,
+   "file": "scr3_25.webp"
+  },
+  {
+   "sheet": "scr3",
+   "index": 26,
+   "file": "scr3_26.webp"
+  },
+  {
+   "sheet": "scr3",
+   "index": 27,
+   "file": "scr3_27.webp"
+  },
+  {
+   "sheet": "scr3",
+   "index": 28,
+   "file": "scr3_28.webp"
+  },
+  {
+   "sheet": "scr3",
+   "index": 29,
+   "file": "scr3_29.webp"
+  },
+  {
+   "sheet": "scr3",
+   "index": 30,
+   "file": "scr3_30.webp"
+  },
+  {
+   "sheet": "scr3",
+   "index": 31,
+   "file": "scr3_31.webp"
+  },
+  {
+   "sheet": "scr3",
+   "index": 32,
+   "file": "scr3_32.webp"
+  },
+  {
+   "sheet": "scr3",
+   "index": 33,
+   "file": "scr3_33.webp"
+  },
+  {
+   "sheet": "scr3",
+   "index": 34,
+   "file": "scr3_34.webp"
+  },
+  {
+   "sheet": "scr3",
+   "index": 35,
+   "file": "scr3_35.webp"
+  },
+  {
+   "sheet": "scr3",
+   "index": 36,
+   "file": "scr3_36.webp"
+  },
+  {
+   "sheet": "scr3",
+   "index": 37,
+   "file": "scr3_37.webp"
+  },
+  {
+   "sheet": "scr3",
+   "index": 38,
+   "file": "scr3_38.webp"
+  },
+  {
+   "sheet": "scr3",
+   "index": 39,
+   "file": "scr3_39.webp"
+  },
+  {
+   "sheet": "mnk",
+   "index": 0,
+   "file": "mnk_00.webp"
+  },
+  {
+   "sheet": "mnk",
+   "index": 1,
+   "file": "mnk_01.webp"
+  },
+  {
+   "sheet": "mnk",
+   "index": 2,
+   "file": "mnk_02.webp"
+  },
+  {
+   "sheet": "mnk",
+   "index": 3,
+   "file": "mnk_03.webp"
+  },
+  {
+   "sheet": "mnk",
+   "index": 4,
+   "file": "mnk_04.webp"
+  },
+  {
+   "sheet": "mnk",
+   "index": 5,
+   "file": "mnk_05.webp"
+  },
+  {
+   "sheet": "mnk",
+   "index": 6,
+   "file": "mnk_06.webp"
+  },
+  {
+   "sheet": "mnk",
+   "index": 7,
+   "file": "mnk_07.webp"
+  },
+  {
+   "sheet": "mnk",
+   "index": 8,
+   "file": "mnk_08.webp"
+  },
+  {
+   "sheet": "mnk",
+   "index": 9,
+   "file": "mnk_09.webp"
+  },
+  {
+   "sheet": "mnk",
+   "index": 10,
+   "file": "mnk_10.webp"
+  },
+  {
+   "sheet": "mnk",
+   "index": 11,
+   "file": "mnk_11.webp"
+  },
+  {
+   "sheet": "mnk",
+   "index": 12,
+   "file": "mnk_12.webp"
+  },
+  {
+   "sheet": "mnk",
+   "index": 13,
+   "file": "mnk_13.webp"
+  },
+  {
+   "sheet": "mnk",
+   "index": 14,
+   "file": "mnk_14.webp"
+  },
+  {
+   "sheet": "mnk",
+   "index": 15,
+   "file": "mnk_15.webp"
+  },
+  {
+   "sheet": "mnk",
+   "index": 16,
+   "file": "mnk_16.webp"
+  },
+  {
+   "sheet": "mnk",
+   "index": 17,
+   "file": "mnk_17.webp"
+  },
+  {
+   "sheet": "mnk",
+   "index": 18,
+   "file": "mnk_18.webp"
+  },
+  {
+   "sheet": "mnk",
+   "index": 19,
+   "file": "mnk_19.webp"
+  },
+  {
+   "sheet": "mnk",
+   "index": 20,
+   "file": "mnk_20.webp"
+  },
+  {
+   "sheet": "mnk",
+   "index": 21,
+   "file": "mnk_21.webp"
+  },
+  {
+   "sheet": "mnk",
+   "index": 22,
+   "file": "mnk_22.webp"
+  },
+  {
+   "sheet": "mnk",
+   "index": 23,
+   "file": "mnk_23.webp"
+  },
+  {
+   "sheet": "mnk",
+   "index": 24,
+   "file": "mnk_24.webp"
+  },
+  {
+   "sheet": "mnk",
+   "index": 25,
+   "file": "mnk_25.webp"
+  },
+  {
+   "sheet": "mnk",
+   "index": 26,
+   "file": "mnk_26.webp"
+  },
+  {
+   "sheet": "mnk",
+   "index": 27,
+   "file": "mnk_27.webp"
+  },
+  {
+   "sheet": "mnk",
+   "index": 28,
+   "file": "mnk_28.webp"
+  },
+  {
+   "sheet": "mnk",
+   "index": 29,
+   "file": "mnk_29.webp"
+  },
+  {
+   "sheet": "mnk",
+   "index": 30,
+   "file": "mnk_30.webp"
+  },
+  {
+   "sheet": "mnk",
+   "index": 31,
+   "file": "mnk_31.webp"
+  },
+  {
+   "sheet": "mnk",
+   "index": 32,
+   "file": "mnk_32.webp"
+  },
+  {
+   "sheet": "mnk",
+   "index": 33,
+   "file": "mnk_33.webp"
+  },
+  {
+   "sheet": "mnk",
+   "index": 34,
+   "file": "mnk_34.webp"
+  },
+  {
+   "sheet": "mnk",
+   "index": 35,
+   "file": "mnk_35.webp"
+  },
+  {
+   "sheet": "mnk",
+   "index": 36,
+   "file": "mnk_36.webp"
+  },
+  {
+   "sheet": "mnk",
+   "index": 37,
+   "file": "mnk_37.webp"
+  },
+  {
+   "sheet": "mnk",
+   "index": 38,
+   "file": "mnk_38.webp"
+  },
+  {
+   "sheet": "mnk",
+   "index": 39,
+   "file": "mnk_39.webp"
+  },
+  {
+   "sheet": "rpr1",
+   "index": 0,
+   "file": "rpr1_00.webp"
+  },
+  {
+   "sheet": "rpr1",
+   "index": 1,
+   "file": "rpr1_01.webp"
+  },
+  {
+   "sheet": "rpr1",
+   "index": 2,
+   "file": "rpr1_02.webp"
+  },
+  {
+   "sheet": "rpr1",
+   "index": 3,
+   "file": "rpr1_03.webp"
+  },
+  {
+   "sheet": "rpr1",
+   "index": 4,
+   "file": "rpr1_04.webp"
+  },
+  {
+   "sheet": "rpr1",
+   "index": 5,
+   "file": "rpr1_05.webp"
+  },
+  {
+   "sheet": "rpr1",
+   "index": 6,
+   "file": "rpr1_06.webp"
+  },
+  {
+   "sheet": "rpr1",
+   "index": 7,
+   "file": "rpr1_07.webp"
+  },
+  {
+   "sheet": "rpr1",
+   "index": 8,
+   "file": "rpr1_08.webp"
+  },
+  {
+   "sheet": "rpr1",
+   "index": 9,
+   "file": "rpr1_09.webp"
+  },
+  {
+   "sheet": "rpr1",
+   "index": 10,
+   "file": "rpr1_10.webp"
+  },
+  {
+   "sheet": "rpr1",
+   "index": 11,
+   "file": "rpr1_11.webp"
+  },
+  {
+   "sheet": "rpr1",
+   "index": 12,
+   "file": "rpr1_12.webp"
+  },
+  {
+   "sheet": "rpr1",
+   "index": 13,
+   "file": "rpr1_13.webp"
+  },
+  {
+   "sheet": "rpr1",
+   "index": 14,
+   "file": "rpr1_14.webp"
+  },
+  {
+   "sheet": "rpr1",
+   "index": 15,
+   "file": "rpr1_15.webp"
+  },
+  {
+   "sheet": "rpr1",
+   "index": 16,
+   "file": "rpr1_16.webp"
+  },
+  {
+   "sheet": "rpr1",
+   "index": 17,
+   "file": "rpr1_17.webp"
+  },
+  {
+   "sheet": "rpr1",
+   "index": 18,
+   "file": "rpr1_18.webp"
+  },
+  {
+   "sheet": "rpr1",
+   "index": 19,
+   "file": "rpr1_19.webp"
+  },
+  {
+   "sheet": "rpr1",
+   "index": 20,
+   "file": "rpr1_20.webp"
+  },
+  {
+   "sheet": "rpr1",
+   "index": 21,
+   "file": "rpr1_21.webp"
+  },
+  {
+   "sheet": "rpr1",
+   "index": 22,
+   "file": "rpr1_22.webp"
+  },
+  {
+   "sheet": "rpr1",
+   "index": 23,
+   "file": "rpr1_23.webp"
+  },
+  {
+   "sheet": "rpr1",
+   "index": 24,
+   "file": "rpr1_24.webp"
+  },
+  {
+   "sheet": "rpr1",
+   "index": 25,
+   "file": "rpr1_25.webp"
+  },
+  {
+   "sheet": "rpr1",
+   "index": 26,
+   "file": "rpr1_26.webp"
+  },
+  {
+   "sheet": "rpr1",
+   "index": 27,
+   "file": "rpr1_27.webp"
+  },
+  {
+   "sheet": "rpr1",
+   "index": 28,
+   "file": "rpr1_28.webp"
+  },
+  {
+   "sheet": "rpr1",
+   "index": 29,
+   "file": "rpr1_29.webp"
+  },
+  {
+   "sheet": "rpr1",
+   "index": 30,
+   "file": "rpr1_30.webp"
+  },
+  {
+   "sheet": "rpr1",
+   "index": 31,
+   "file": "rpr1_31.webp"
+  },
+  {
+   "sheet": "rpr1",
+   "index": 32,
+   "file": "rpr1_32.webp"
+  },
+  {
+   "sheet": "rpr1",
+   "index": 33,
+   "file": "rpr1_33.webp"
+  },
+  {
+   "sheet": "rpr1",
+   "index": 34,
+   "file": "rpr1_34.webp"
+  },
+  {
+   "sheet": "rpr1",
+   "index": 35,
+   "file": "rpr1_35.webp"
+  },
+  {
+   "sheet": "rpr1",
+   "index": 36,
+   "file": "rpr1_36.webp"
+  },
+  {
+   "sheet": "rpr1",
+   "index": 37,
+   "file": "rpr1_37.webp"
+  },
+  {
+   "sheet": "rpr1",
+   "index": 38,
+   "file": "rpr1_38.webp"
+  },
+  {
+   "sheet": "rpr1",
+   "index": 39,
+   "file": "rpr1_39.webp"
+  },
+  {
+   "sheet": "rpr2",
+   "index": 0,
+   "file": "rpr2_00.webp"
+  },
+  {
+   "sheet": "rpr2",
+   "index": 1,
+   "file": "rpr2_01.webp"
+  },
+  {
+   "sheet": "rpr2",
+   "index": 2,
+   "file": "rpr2_02.webp"
+  },
+  {
+   "sheet": "rpr2",
+   "index": 3,
+   "file": "rpr2_03.webp"
+  },
+  {
+   "sheet": "rpr2",
+   "index": 4,
+   "file": "rpr2_04.webp"
+  },
+  {
+   "sheet": "rpr2",
+   "index": 5,
+   "file": "rpr2_05.webp"
+  },
+  {
+   "sheet": "rpr2",
+   "index": 6,
+   "file": "rpr2_06.webp"
+  },
+  {
+   "sheet": "rpr2",
+   "index": 7,
+   "file": "rpr2_07.webp"
+  },
+  {
+   "sheet": "rpr2",
+   "index": 8,
+   "file": "rpr2_08.webp"
+  },
+  {
+   "sheet": "rpr2",
+   "index": 9,
+   "file": "rpr2_09.webp"
+  },
+  {
+   "sheet": "rpr2",
+   "index": 10,
+   "file": "rpr2_10.webp"
+  },
+  {
+   "sheet": "rpr2",
+   "index": 11,
+   "file": "rpr2_11.webp"
+  },
+  {
+   "sheet": "rpr2",
+   "index": 12,
+   "file": "rpr2_12.webp"
+  },
+  {
+   "sheet": "rpr2",
+   "index": 13,
+   "file": "rpr2_13.webp"
+  },
+  {
+   "sheet": "rpr2",
+   "index": 14,
+   "file": "rpr2_14.webp"
+  },
+  {
+   "sheet": "rpr2",
+   "index": 15,
+   "file": "rpr2_15.webp"
+  },
+  {
+   "sheet": "rpr2",
+   "index": 16,
+   "file": "rpr2_16.webp"
+  },
+  {
+   "sheet": "rpr2",
+   "index": 17,
+   "file": "rpr2_17.webp"
+  },
+  {
+   "sheet": "rpr2",
+   "index": 18,
+   "file": "rpr2_18.webp"
+  },
+  {
+   "sheet": "rpr2",
+   "index": 19,
+   "file": "rpr2_19.webp"
+  },
+  {
+   "sheet": "rpr2",
+   "index": 20,
+   "file": "rpr2_20.webp"
+  },
+  {
+   "sheet": "rpr2",
+   "index": 21,
+   "file": "rpr2_21.webp"
+  },
+  {
+   "sheet": "rpr2",
+   "index": 22,
+   "file": "rpr2_22.webp"
+  },
+  {
+   "sheet": "rpr2",
+   "index": 23,
+   "file": "rpr2_23.webp"
+  },
+  {
+   "sheet": "rpr2",
+   "index": 24,
+   "file": "rpr2_24.webp"
+  },
+  {
+   "sheet": "rpr2",
+   "index": 25,
+   "file": "rpr2_25.webp"
+  },
+  {
+   "sheet": "rpr2",
+   "index": 26,
+   "file": "rpr2_26.webp"
+  },
+  {
+   "sheet": "rpr2",
+   "index": 27,
+   "file": "rpr2_27.webp"
+  },
+  {
+   "sheet": "rpr2",
+   "index": 28,
+   "file": "rpr2_28.webp"
+  },
+  {
+   "sheet": "rpr2",
+   "index": 29,
+   "file": "rpr2_29.webp"
+  },
+  {
+   "sheet": "rpr2",
+   "index": 30,
+   "file": "rpr2_30.webp"
+  },
+  {
+   "sheet": "rpr2",
+   "index": 31,
+   "file": "rpr2_31.webp"
+  },
+  {
+   "sheet": "rpr2",
+   "index": 32,
+   "file": "rpr2_32.webp"
+  },
+  {
+   "sheet": "rpr2",
+   "index": 33,
+   "file": "rpr2_33.webp"
+  },
+  {
+   "sheet": "rpr2",
+   "index": 34,
+   "file": "rpr2_34.webp"
+  },
+  {
+   "sheet": "rpr2",
+   "index": 35,
+   "file": "rpr2_35.webp"
+  },
+  {
+   "sheet": "rpr2",
+   "index": 36,
+   "file": "rpr2_36.webp"
+  },
+  {
+   "sheet": "rpr2",
+   "index": 37,
+   "file": "rpr2_37.webp"
+  },
+  {
+   "sheet": "rpr2",
+   "index": 38,
+   "file": "rpr2_38.webp"
+  },
+  {
+   "sheet": "rpr2",
+   "index": 39,
+   "file": "rpr2_39.webp"
+  },
+  {
+   "sheet": "gn",
+   "index": 0,
+   "file": "gn_00.webp"
+  },
+  {
+   "sheet": "gn",
+   "index": 1,
+   "file": "gn_01.webp"
+  },
+  {
+   "sheet": "gn",
+   "index": 2,
+   "file": "gn_02.webp"
+  },
+  {
+   "sheet": "gn",
+   "index": 3,
+   "file": "gn_03.webp"
+  },
+  {
+   "sheet": "gn",
+   "index": 4,
+   "file": "gn_04.webp"
+  },
+  {
+   "sheet": "gn",
+   "index": 5,
+   "file": "gn_05.webp"
+  },
+  {
+   "sheet": "gn",
+   "index": 6,
+   "file": "gn_06.webp"
+  },
+  {
+   "sheet": "gn",
+   "index": 7,
+   "file": "gn_07.webp"
+  },
+  {
+   "sheet": "gn",
+   "index": 8,
+   "file": "gn_08.webp"
+  },
+  {
+   "sheet": "gn",
+   "index": 9,
+   "file": "gn_09.webp"
+  },
+  {
+   "sheet": "gn",
+   "index": 10,
+   "file": "gn_10.webp"
+  },
+  {
+   "sheet": "gn",
+   "index": 11,
+   "file": "gn_11.webp"
+  },
+  {
+   "sheet": "gn",
+   "index": 12,
+   "file": "gn_12.webp"
+  },
+  {
+   "sheet": "gn",
+   "index": 13,
+   "file": "gn_13.webp"
+  },
+  {
+   "sheet": "gn",
+   "index": 14,
+   "file": "gn_14.webp"
+  },
+  {
+   "sheet": "gn",
+   "index": 15,
+   "file": "gn_15.webp"
+  },
+  {
+   "sheet": "gn",
+   "index": 16,
+   "file": "gn_16.webp"
+  },
+  {
+   "sheet": "gn",
+   "index": 17,
+   "file": "gn_17.webp"
+  },
+  {
+   "sheet": "gn",
+   "index": 18,
+   "file": "gn_18.webp"
+  },
+  {
+   "sheet": "gn",
+   "index": 19,
+   "file": "gn_19.webp"
+  },
+  {
+   "sheet": "gn",
+   "index": 20,
+   "file": "gn_20.webp"
+  },
+  {
+   "sheet": "gn",
+   "index": 21,
+   "file": "gn_21.webp"
+  },
+  {
+   "sheet": "gn",
+   "index": 22,
+   "file": "gn_22.webp"
+  },
+  {
+   "sheet": "gn",
+   "index": 23,
+   "file": "gn_23.webp"
+  },
+  {
+   "sheet": "gn",
+   "index": 24,
+   "file": "gn_24.webp"
+  },
+  {
+   "sheet": "gn",
+   "index": 25,
+   "file": "gn_25.webp"
+  },
+  {
+   "sheet": "gn",
+   "index": 26,
+   "file": "gn_26.webp"
+  },
+  {
+   "sheet": "gn",
+   "index": 27,
+   "file": "gn_27.webp"
+  },
+  {
+   "sheet": "gn",
+   "index": 28,
+   "file": "gn_28.webp"
+  },
+  {
+   "sheet": "gn",
+   "index": 29,
+   "file": "gn_29.webp"
+  },
+  {
+   "sheet": "gn",
+   "index": 30,
+   "file": "gn_30.webp"
+  },
+  {
+   "sheet": "gn",
+   "index": 31,
+   "file": "gn_31.webp"
+  },
+  {
+   "sheet": "gn",
+   "index": 32,
+   "file": "gn_32.webp"
+  },
+  {
+   "sheet": "gn",
+   "index": 33,
+   "file": "gn_33.webp"
+  },
+  {
+   "sheet": "gn",
+   "index": 34,
+   "file": "gn_34.webp"
+  },
+  {
+   "sheet": "gn",
+   "index": 35,
+   "file": "gn_35.webp"
+  },
+  {
+   "sheet": "gn",
+   "index": 36,
+   "file": "gn_36.webp"
+  },
+  {
+   "sheet": "gn",
+   "index": 37,
+   "file": "gn_37.webp"
+  },
+  {
+   "sheet": "gn",
+   "index": 38,
+   "file": "gn_38.webp"
+  },
+  {
+   "sheet": "gn",
+   "index": 39,
+   "file": "gn_39.webp"
+  },
+  {
+   "sheet": "pas",
+   "index": 0,
+   "file": "pas_00.webp"
+  },
+  {
+   "sheet": "pas",
+   "index": 1,
+   "file": "pas_01.webp"
+  },
+  {
+   "sheet": "pas",
+   "index": 2,
+   "file": "pas_02.webp"
+  },
+  {
+   "sheet": "pas",
+   "index": 3,
+   "file": "pas_03.webp"
+  },
+  {
+   "sheet": "pas",
+   "index": 4,
+   "file": "pas_04.webp"
+  },
+  {
+   "sheet": "pas",
+   "index": 5,
+   "file": "pas_05.webp"
+  },
+  {
+   "sheet": "pas",
+   "index": 6,
+   "file": "pas_06.webp"
+  },
+  {
+   "sheet": "pas",
+   "index": 7,
+   "file": "pas_07.webp"
+  },
+  {
+   "sheet": "pas",
+   "index": 8,
+   "file": "pas_08.webp"
+  },
+  {
+   "sheet": "pas",
+   "index": 9,
+   "file": "pas_09.webp"
+  },
+  {
+   "sheet": "pas",
+   "index": 10,
+   "file": "pas_10.webp"
+  },
+  {
+   "sheet": "pas",
+   "index": 11,
+   "file": "pas_11.webp"
+  },
+  {
+   "sheet": "pas",
+   "index": 12,
+   "file": "pas_12.webp"
+  },
+  {
+   "sheet": "pas",
+   "index": 13,
+   "file": "pas_13.webp"
+  },
+  {
+   "sheet": "pas",
+   "index": 14,
+   "file": "pas_14.webp"
+  },
+  {
+   "sheet": "pas",
+   "index": 15,
+   "file": "pas_15.webp"
+  },
+  {
+   "sheet": "pas",
+   "index": 16,
+   "file": "pas_16.webp"
+  },
+  {
+   "sheet": "pas",
+   "index": 17,
+   "file": "pas_17.webp"
+  },
+  {
+   "sheet": "pas",
+   "index": 18,
+   "file": "pas_18.webp"
+  },
+  {
+   "sheet": "pas",
+   "index": 19,
+   "file": "pas_19.webp"
+  },
+  {
+   "sheet": "pas",
+   "index": 20,
+   "file": "pas_20.webp"
+  },
+  {
+   "sheet": "pas",
+   "index": 21,
+   "file": "pas_21.webp"
+  },
+  {
+   "sheet": "pas",
+   "index": 22,
+   "file": "pas_22.webp"
+  },
+  {
+   "sheet": "pas",
+   "index": 23,
+   "file": "pas_23.webp"
+  },
+  {
+   "sheet": "pas",
+   "index": 24,
+   "file": "pas_24.webp"
+  },
+  {
+   "sheet": "pas",
+   "index": 25,
+   "file": "pas_25.webp"
+  },
+  {
+   "sheet": "pas",
+   "index": 26,
+   "file": "pas_26.webp"
+  },
+  {
+   "sheet": "pas",
+   "index": 27,
+   "file": "pas_27.webp"
+  },
+  {
+   "sheet": "pas",
+   "index": 28,
+   "file": "pas_28.webp"
+  },
+  {
+   "sheet": "pas",
+   "index": 29,
+   "file": "pas_29.webp"
+  },
+  {
+   "sheet": "pas",
+   "index": 30,
+   "file": "pas_30.webp"
+  },
+  {
+   "sheet": "pas",
+   "index": 31,
+   "file": "pas_31.webp"
+  },
+  {
+   "sheet": "pas",
+   "index": 32,
+   "file": "pas_32.webp"
+  },
+  {
+   "sheet": "pas",
+   "index": 33,
+   "file": "pas_33.webp"
+  },
+  {
+   "sheet": "pas",
+   "index": 34,
+   "file": "pas_34.webp"
+  },
+  {
+   "sheet": "pas",
+   "index": 35,
+   "file": "pas_35.webp"
+  },
+  {
+   "sheet": "pas",
+   "index": 36,
+   "file": "pas_36.webp"
+  },
+  {
+   "sheet": "pas",
+   "index": 37,
+   "file": "pas_37.webp"
+  },
+  {
+   "sheet": "pas",
+   "index": 38,
+   "file": "pas_38.webp"
+  },
+  {
+   "sheet": "pas",
+   "index": 39,
+   "file": "pas_39.webp"
+  },
+  {
+   "sheet": "pas",
+   "index": 40,
+   "file": "pas_40.webp"
+  },
+  {
+   "sheet": "pas",
+   "index": 41,
+   "file": "pas_41.webp"
+  },
+  {
+   "sheet": "pas",
+   "index": 42,
+   "file": "pas_42.webp"
+  },
+  {
+   "sheet": "pas",
+   "index": 43,
+   "file": "pas_43.webp"
+  },
+  {
+   "sheet": "pas",
+   "index": 44,
+   "file": "pas_44.webp"
+  },
+  {
+   "sheet": "pas",
+   "index": 45,
+   "file": "pas_45.webp"
+  },
+  {
+   "sheet": "pas",
+   "index": 46,
+   "file": "pas_46.webp"
+  },
+  {
+   "sheet": "pas",
+   "index": 47,
+   "file": "pas_47.webp"
   }
  ],
  "used_in_game": {
@@ -1916,60 +3564,60 @@
    34
   ],
   "monk.sweep": [
-   "s4",
-   27
+   "mnk",
+   17
   ],
   "monk.wall": [
-   "s3",
-   41
+   "mnk",
+   33
   ],
   "monk.dragon": [
-   "s6",
-   18
-  ],
-  "monk.ult1": [
-   "s3",
-   59
-  ],
-  "monk.ult2": [
-   "s4",
-   26
-  ],
-  "monk.ult3": [
-   "s3",
-   62
-  ],
-  "monk.ult4": [
-   "s4",
-   60
-  ],
-  "ghostneedle.stars": [
-   "s4",
-   1
-  ],
-  "ghostneedle.rain": [
-   "s4",
+   "mnk",
    6
   ],
+  "monk.ult1": [
+   "mnk",
+   12
+  ],
+  "monk.ult2": [
+   "mnk",
+   20
+  ],
+  "monk.ult3": [
+   "mnk",
+   26
+  ],
+  "monk.ult4": [
+   "mnk",
+   11
+  ],
+  "ghostneedle.stars": [
+   "gn",
+   20
+  ],
+  "ghostneedle.rain": [
+   "gn",
+   11
+  ],
   "ghostneedle.mark": [
-   "s3",
-   50
+   "gn",
+   27
   ],
   "ghostneedle.ult1": [
-   "s4",
-   62
+   "gn",
+   22
   ],
   "ghostneedle.ult2": [
-   "s5",
-   9
+   "gn",
+   18
   ],
   "ghostneedle.ult3": [
-   "s4",
-   57
+   "gn",
+   3
   ],
   "ghostneedle.ult4": [
-   "s4",
-   63
+   "gn",
+   10
   ],
   "striker.combo": [
    "s6",
@@ -2116,12 +3764,12 @@
    4
   ],
   "class.monk": [
-   "s4",
-   30
+   "mnk",
+   3
   ],
   "class.ghostneedle": [
-   "s4",
-   5
+   "gn",
+   0
   ],
   "class.striker": [
    "s6",
@@ -2142,6 +3790,87 @@
   "class.war": [
    "s6",
    3
+  ],
+  "class.scriptor": [
+   "scr1",
+   4
   ]
- }
+ },
+ "sources": {
+  "scr1": {
+   "zip": "731f4f8b-icon_skill_set_Saviour_Scriptor.zip",
+   "file": "file_00000000b2108211ac94fec7a3871ded.png",
+   "sha256": "0ffe8bc8041b6360769bd1ecfe0d11584e5641182262bf146e567cbab436987b",
+   "bytes": 3575493,
+   "grid": "8x5",
+   "received": "2026-11-29 17:59 (owner upload)",
+   "note": "AI-generated art supplied by the owner; sheet itself is not kept in the repository"
+  },
+  "scr2": {
+   "zip": "731f4f8b-icon_skill_set_Saviour_Scriptor.zip",
+   "file": "file_00000000c53c821196f586f66b988145.png",
+   "sha256": "84d132f7938028873db21877fbecffdaedfd14e86984cbc753b2de1a43d21675",
+   "bytes": 3382912,
+   "grid": "8x5",
+   "received": "2026-11-29 17:59 (owner upload)",
+   "note": "AI-generated art supplied by the owner; sheet itself is not kept in the repository"
+  },
+  "scr3": {
+   "zip": "731f4f8b-icon_skill_set_Saviour_Scriptor.zip",
+   "file": "file_00000000e8848211a70feabb73baf8b7.png",
+   "sha256": "2cb5713e822b830a352f41363f75dcc42cc480ce8515a7f767cacb20f3567b80",
+   "bytes": 3224785,
+   "grid": "8x5",
+   "received": "2026-11-29 17:59 (owner upload)",
+   "note": "AI-generated art supplied by the owner; sheet itself is not kept in the repository"
+  },
+  "mnk": {
+   "zip": "b67e90e6-monk_skill_set.zip",
+   "file": "file_000000007c6c821188d72ca8987b5b9b.png",
+   "sha256": "593013b67646f704ee442a02e3478936d4ab94703181f8c0d039afd721edf88a",
+   "bytes": 3378119,
+   "grid": "8x5",
+   "received": "2026-11-29 17:59 (owner upload)",
+   "note": "AI-generated art supplied by the owner; sheet itself is not kept in the repository"
+  },
+  "rpr1": {
+   "zip": "e71d2426-reaper_skill_set.zip",
+   "file": "file_0000000093248207bd7fcd39a12a6213.png",
+   "sha256": "db97c63166105c620eeda83c6af3b2b2e51f8224ce9ddd5f980fd8722e952c1a",
+   "bytes": 3383851,
+   "grid": "8x5",
+   "received": "2026-11-29 17:59 (owner upload)",
+   "note": "AI-generated art supplied by the owner; sheet itself is not kept in the repository"
+  },
+  "rpr2": {
+   "zip": "e71d2426-reaper_skill_set.zip",
+   "file": "file_00000000cc9c8211b6cc0ba5c0424c24.png",
+   "sha256": "47a73662d9243776493c7d380eaaacb174f114dd9c30f6f02b3f1996e39b2ab2",
+   "bytes": 3442020,
+   "grid": "8x5",
+   "received": "2026-11-29 17:59 (owner upload)",
+   "note": "AI-generated art supplied by the owner; sheet itself is not kept in the repository"
+  },
+  "gn": {
+   "zip": "77d4f3cd-ghost_needle_skill_set.zip",
+   "file": "file_0000000013408211a430b5345e62498e.png",
+   "sha256": "2c6c4e33ab5b9b27d5ede5969808c95e6cae4b63716aa74f4ad0d25321c56082",
+   "bytes": 3310259,
+   "grid": "8x5",
+   "received": "2026-11-29 17:59 (owner upload)",
+   "note": "AI-generated art supplied by the owner; sheet itself is not kept in the repository"
+  },
+  "pas": {
+   "zip": "eeefae5c-universal_passive_skill.zip",
+   "file": "universal passive skill.jpeg",
+   "sha256": "778d13468612870f2f107eddb224d3590d3897ce89f0be4cd9d329c581d4a2c5",
+   "bytes": 982425,
+   "grid": "6x8",
+   "received": "2026-11-29 17:59 (owner upload)",
+   "note": "AI-generated art supplied by the owner; sheet itself is not kept in the repository"
+  }
+ },
+ "notes": [
+  "29 Nov 2026: eight new sheets from the owner (Saviour Scriptor x3, Monk, Reaper x2, Ghost Needle, universal passive) cut to 96 px circles with tools/slice_sheet.py; Monk, Ghost Needle and class.scriptor are wired in used_in_game; Reaper is NOT wired (the set is a scythe / grim-reaper theme but the Reaper class is the straight double-edged-sword user - owner to decide, ledger Q-28)."
+ ]
 }
