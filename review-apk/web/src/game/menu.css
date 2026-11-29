@@ -97,4 +97,8 @@
 .gp-sheet .au-it{display:block;width:100%;text-align:left;padding:8px 10px;border-radius:8px;border:1.5px solid rgba(70,54,28,.35);background:rgba(255,252,242,.5);color:var(--tx)}
 .gp-sheet .au-it b{display:block;font-size:13px}.gp-sheet .au-it small{display:block;font-size:11px;color:var(--mut)}
 .gp-sheet .au-it.on{border-color:#c9a24f;background:rgba(255,236,170,.55)}
-@media (prefers-reduced-motion:reduce){.gp-sheet,.gp-body>*,.cl-ptr,.cl-det{animation:none}.gp-body{scroll-behavior:auto}}
+/* two-touch pointer (pointer.js): the first touch only points, the second confirms */
+.gp-sheet .ptd{outline:2px solid #d6453d;outline-offset:-2px;box-shadow:0 0 0 2px rgba(214,69,61,.35),0 0 12px rgba(214,69,61,.55)}
+.gp-sheet :is(.gp-item,.gp-mob,.sb-row,.sb-slot,.au-it).ptd{position:relative}
+.gp-sheet :is(.gp-item,.gp-mob,.sb-row,.sb-slot,.au-it).ptd::before{content:"";position:absolute;left:-1px;top:50%;margin-top:-7px;width:0;height:0;border:7px solid transparent;border-right:0;border-left:11px solid #d6453d;filter:drop-shadow(0 0 4px #d6453d);animation:cl-bob .7s ease-in-out infinite alternate;pointer-events:none}
+@media (prefers-reduced-motion:reduce){.gp-sheet,.gp-body>*,.cl-ptr,.cl-det,.gp-sheet .ptd::before{animation:none}.gp-body{scroll-behavior:auto}}

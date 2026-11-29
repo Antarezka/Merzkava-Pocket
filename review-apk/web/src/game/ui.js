@@ -8,6 +8,7 @@ import { installSkillPanels } from "./skillui.js";
 import { installCharPanels } from "./charui.js";
 import { eat, satOf } from "./data/realms.js";
 import { createDialogue } from "./dialogue.js";
+import { twoTap } from "./pointer.js";
 import { classRec, activeClass, acquireClass, CLASSES } from "./data/skills.js";
 import { SKILLS, SKILL, addBooks, skillRec } from "./data/skills.js";
 import { ZONES, zoneById, zoneOfLevel, AREA_NAMES, isHunting } from "./data/areas.js";
@@ -58,9 +59,9 @@ export function createGameUI({ hud, layer, toastBox, eco, catalog, identity, aud
   function close() { sheet?.remove(); sheet = null; if (merchantTick) { clearInterval(merchantTick); merchantTick = null; } }
   function open(title, { sub, tabs, render, initial }) {
     close(); const body = h("div", { class: "gp-body" }), tabBox = h("div", { class: "gp-tabs" }), subEl = h("small", null, sub || "");
-    let tab = initial || tabs?.[0]?.[0]; const redraw = () => { tabBox.replaceChildren(...(tabs || []).map(([id, lab]) => h("button", { class: "gm-chip" + (id === tab ? " on" : ""), onclick: () => { tab = id; audio.tap(); redraw(); } }, lab))); const nodes = render(tab, redraw, subEl); body.replaceChildren(...(Array.isArray(nodes) ? nodes : [nodes]).flat().filter((n) => n != null && n !== false)); };
+    let tab = initial || tabs?.[0]?.[0], ptr = null; const redraw = () => { tabBox.replaceChildren(...(tabs || []).map(([id, lab]) => h("button", { class: "gm-chip" + (id === tab ? " on" : ""), onclick: () => { tab = id; audio.tap(); redraw(); } }, lab))); const nodes = render(tab, redraw, subEl); body.replaceChildren(...(Array.isArray(nodes) ? nodes : [nodes]).flat().filter((n) => n != null && n !== false)); ptr?.restore(); };
     sheet = h("div", { class: "gp", onclick: (e) => { if (e.target === sheet) close(); } }, h("div", { class: "gp-sheet" }, h("div", { class: "gp-grab" }), h("div", { class: "gp-head" }, h("h3", null, title), subEl, h("button", { class: "gp-x", onclick: () => { audio.tap(); close(); } }, "✕")), tabs ? tabBox : null, body));
-    layer.append(sheet); redraw(); const sub2 = eco.on("change", () => { if (!sheet?.isConnected) return sub2(); redraw(); }); off.push(sub2); return { redraw };
+    layer.append(sheet); ptr = twoTap(sheet, { onPoint: () => audio.tap?.() }); redraw(); const sub2 = eco.on("change", () => { if (!sheet?.isConnected) return sub2(); redraw(); }); off.push(sub2); return { redraw };
   }
   api.close = close;
   installAutomation({ api, h, open, audio, eco, getEngine, cat });   // AUTOMATION menu + Auto Draw / quick-use (HUD AUTO tag: hold)
