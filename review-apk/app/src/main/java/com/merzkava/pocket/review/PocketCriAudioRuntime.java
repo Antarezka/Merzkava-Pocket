@@ -678,7 +678,7 @@ public final class PocketCriAudioRuntime {
                 throw new IllegalStateException("Could not invalidate an outdated RPG decoded WAV: " + name);
             }
         }
-        Log.i(TAG, "Copied dedicated RPG CRI ADX assets: " + directory.listFiles().length);
+        File[] copiedAssets = directory.listFiles();\n        Log.i(TAG, "Copied dedicated RPG CRI ADX assets: " + (copiedAssets == null ? 0 : copiedAssets.length));
     }
 
     private static boolean filesEqual(File first, File second) throws IOException {
@@ -1349,6 +1349,7 @@ public final class PocketCriAudioRuntime {
             return false;
         }
         gameMusicDurationMs = sourceMetadata.durationMs;
+        gameMusicVolume = Math.round(Math.max(0f, Math.min(1f, volume)) * 100f);
         long requestedStartMs = Math.max(0L, startTimeMs);
         if (gameMusicDurationMs > 0L) requestedStartMs = Math.min(requestedStartMs, gameMusicDurationMs - 1L);
         final long startAtMs = requestedStartMs;
@@ -1388,6 +1389,7 @@ public final class PocketCriAudioRuntime {
         else channel = GAME_CHANNEL_UI;
 
         final File file = new File(new File(activity.getFilesDir(), "cri-game-audio"), key + ".adx");
+        gameEffectsVolume = Math.round(Math.max(0f, Math.min(1f, volume)) * 100f);
         if (!file.isFile() || file.length() < 32) {
             publish(CHANNEL_NAMES[channel], "error", "RPG CRI effect asset is missing: " + key + ".adx");
             return false;
