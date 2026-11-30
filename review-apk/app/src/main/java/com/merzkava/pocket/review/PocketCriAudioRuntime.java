@@ -691,7 +691,8 @@ public final class PocketCriAudioRuntime {
                 throw new IllegalStateException("Could not invalidate an outdated RPG decoded WAV: " + name);
             }
         }
-        File[] copiedAssets = directory.listFiles();\n        Log.i(TAG, "Copied dedicated RPG CRI ADX assets: " + (copiedAssets == null ? 0 : copiedAssets.length));
+        File[] copiedAssets = directory.listFiles();
+        Log.i(TAG, "Copied dedicated RPG CRI ADX assets: " + (copiedAssets == null ? 0 : copiedAssets.length));
     }
 
     private static boolean filesEqual(File first, File second) throws IOException {
