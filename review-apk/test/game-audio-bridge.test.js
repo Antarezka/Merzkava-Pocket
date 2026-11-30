@@ -9,7 +9,7 @@ const nativeSource = readFileSync(new URL("../app/src/main/cpp/cri_audio_jni.cpp
 const bankReadme = readFileSync(new URL("../app/src/main/assets/cri-game-audio/README.md", import.meta.url), "utf8");
 const workflowSource = readFileSync(new URL("../../.github/workflows/pocket-design-review-apk.yml", import.meta.url), "utf8");
 
-test("RPG BGM keys map only to the dedicated RPG ADX filenames", async () => {
+test("RPG BGM keys map to their dedicated test-bank assets without Pocket theme fallback", async () => {
   const { GAME_BGM_TRACKS, gameAudioNative } =
     await import("../web/src/game/game-audio.js?track-map-test");
   assert.deepEqual(GAME_BGM_TRACKS, {
@@ -21,13 +21,21 @@ test("RPG BGM keys map only to the dedicated RPG ADX filenames", async () => {
     beatmap5: "beatmap5",
     day: "day"
   });
-  for (const track of ["menu", "beatmap1", "beatmap2", "beatmap3", "beatmap4", "beatmap5", "day"]) {
-    assert.ok(runtimeSource.includes('GAME_BGM_ASSETS.put("' + track + '", "' + track + '.adx")'));
-    assert.ok(bankReadme.includes(track + ".adx"));
+  const expectedAssets = {
+    menu: "(Beiming Familia) Bgm-day cycle 3.mp3",
+    beatmap1: "beatmap1.adx",
+    beatmap2: "beatmap2.adx",
+    beatmap3: "beatmap3.adx",
+    beatmap4: "beatmap4.adx",
+    beatmap5: "beatmap5.adx",
+    day: "The Unfortunate Sleeping God.mp3"
+  };
+  for (const [track, filename] of Object.entries(expectedAssets)) {
+    assert.ok(runtimeSource.includes('GAME_BGM_ASSETS.put("' + track + '", "' + filename + '")'));
+    assert.ok(bankReadme.includes(filename));
   }
   assert.equal(typeof gameAudioNative, "function");
   assert.doesNotMatch(gameAudioSource, /officialtheme[1-7]|merzkava-official-theme/i);
-  assert.match(bankReadme, /The_Unfortunate_Sleeping_God\.mp3/);
 });
 
 test("Pocket CRI bridge exposes twelve RPG channels in eighteen total player slots", () => {
@@ -48,10 +56,10 @@ test("Pocket CRI bridge exposes twelve RPG channels in eighteen total player slo
   assert.match(runtimeSource, /GAME_CHANNELS\s*=\s*\{/);
   assert.match(runtimeSource, /copyBundledGameAudio\(\)/);
   assert.ok(runtimeSource.includes('new File(activity.getFilesDir(), "cri-audio-pcm")'));
-  assert.match(runtimeSource, /No dedicated RPG CRI ADX files are packaged/);
+  assert.match(runtimeSource, /No dedicated RPG audio assets are packaged/);
   assert.match(runtimeSource, /gamePausedByFocusLoss = false;/);
-  assert.match(runtimeSource, /prepareAdxForCri\(file, GAME_CHANNEL_MUSIC/);
-  assert.match(runtimeSource, /prepareAdxForCri\(file, channel/);
+  assert.match(runtimeSource, /prepareGameAudioForCri\(file, GAME_CHANNEL_MUSIC/);
+  assert.match(runtimeSource, /prepareGameAudioForCri\(file, channel/);
   assert.match(runtimeSource, /GAME_CHANNEL_MUSIC,\s*wav,\s*FORMAT_WAVE/);
   assert.match(workflowSource, /kChannelCount = 18/);
 });
@@ -60,7 +68,7 @@ test("RPG audio never calls Pocket vinyl methods or browser audio playback", () 
   assert.doesNotMatch(gameAudioSource, /criPlayTrack|criPlayEffect|criPauseMusic|criStopMusic|criSetVolume/);
   assert.doesNotMatch(gameAudioSource, /criGamePlay.*officialtheme|officialtheme.*criGamePlay/i);
   assert.doesNotMatch(gameAudioSource, /new\s+Audio\s*\(|AudioContext|webkitAudioContext|createElement\s*\(\s*["']audio/);
-  assert.match(gameAudioSource, /call\("criGamePlay"/);
+  assert.match(gameAudioSource, /call\(\s*"criGamePlay"/);
   assert.match(gameAudioSource, /call\("criGameSfx"/);
   assert.match(gameAudioSource, /call\("criGameTimeMs"\)/);
   assert.match(gameAudioSource, /if \(hidden\) call\("criGamePause", true\)/);
