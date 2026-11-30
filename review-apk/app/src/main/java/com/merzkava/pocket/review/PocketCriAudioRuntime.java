@@ -655,10 +655,11 @@ public final class PocketCriAudioRuntime {
         if (!directory.isDirectory() && !directory.mkdirs()) {
             throw new IllegalStateException("Could not create the private RPG CRI audio directory.");
         }
-        File pcmDirectory = new File(activity.getFilesDir(), "cri-game-audio-pcm");
+        File pcmDirectory = new File(activity.getFilesDir(), "cri-audio-pcm");
         if (!pcmDirectory.isDirectory() && !pcmDirectory.mkdirs()) {
             throw new IllegalStateException("Could not create the private RPG decoded-audio cache.");
         }
+        int copiedAdxCount = 0;
         for (String name : names) {
             if (!name.toLowerCase(java.util.Locale.ROOT).endsWith(".adx")) continue;
             if (!name.matches("[A-Za-z0-9._-]+")) {
@@ -679,6 +680,7 @@ public final class PocketCriAudioRuntime {
             }
             if (filesEqual(temporary, target)) {
                 temporary.delete();
+                copiedAdxCount++;
                 continue;
             }
             if (target.exists() && !target.delete()) {
@@ -689,13 +691,17 @@ public final class PocketCriAudioRuntime {
                 temporary.delete();
                 throw new IllegalStateException("Could not install RPG CRI audio asset: " + name);
             }
+            copiedAdxCount++;
             File decoded = new File(pcmDirectory, name + ".wav");
             if (decoded.exists() && !decoded.delete()) {
                 throw new IllegalStateException("Could not invalidate an outdated RPG decoded WAV: " + name);
             }
         }
-        File[] copiedAssets = directory.listFiles();
-        Log.i(TAG, "Copied dedicated RPG CRI ADX assets: " + (copiedAssets == null ? 0 : copiedAssets.length));
+        if (copiedAdxCount == 0) {
+            Log.w(TAG, "No dedicated RPG CRI ADX files are packaged; RPG music and cues will report missing assets.");
+        } else {
+            Log.i(TAG, "Installed dedicated RPG CRI ADX assets: " + copiedAdxCount);
+        }
     }
 
     private static boolean filesEqual(File first, File second) throws IOException {
