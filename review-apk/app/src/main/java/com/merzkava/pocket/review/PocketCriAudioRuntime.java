@@ -658,10 +658,11 @@ public final class PocketCriAudioRuntime {
         } catch (Exception ignored) {
             currentMusicDurationMs = 0L;
         }
-        long startAtMs = Math.max(0L, startTimeMs);
+        long requestedStartMs = Math.max(0L, startTimeMs);
         if (currentMusicDurationMs > 0L) {
-            startAtMs = Math.min(startAtMs, currentMusicDurationMs - 1L);
+            requestedStartMs = Math.min(requestedStartMs, currentMusicDurationMs - 1L);
         }
+        final long startAtMs = requestedStartMs;
         mediaPositionBaseMs = startAtMs;
 
         // Treat every selection as a fresh CRI transaction. Cancel old fades,
