@@ -27,7 +27,7 @@ test("RPG BGM uses the seven packaged native CRI theme IDs", async () => {
 });
 
 test("RPG adapter calls the exact Pocket bridge API, not nonexistent criGame methods", () => {
-  for (const method of ["criPlayTrack", "criPlayTrackFrom", "criPlayTrackPaused", "criGetMusicPositionMs",
+  for (const method of ["criPlayTrack", "criPlayTrackFrom", "criPlayTrackPaused", "criPlayTrackPausedFrom", "criGetMusicPositionMs",
     "criPauseMusic", "criStopMusic", "criSetVolume", "criPlayEffect"]) {
     assert.ok(bridgeSource.includes(method), `PocketNativeBridge must expose ${method}`);
   }
