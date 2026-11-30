@@ -75,7 +75,7 @@ export function createMusic({ base, getOpts }) {
   let playing = false;
   let hidden = false;
 
-  const vol = () => Math.max(floor, Math.min(1, (getOpts().music ?? 55) / 100)) * MAX * duck;
+  const baseVol = () => Math.max(floor, Math.min(1, (getOpts().music ?? 55) / 100)) * MAX;
   const handle = {
     get paused() { return !playing || hidden; },
     get readyState() { return playing ? 4 : 0; },
@@ -117,7 +117,7 @@ export function createMusic({ base, getOpts }) {
       from = requestedFrom;
       t0 = performance.now();
 
-      const volume = vol();
+      const volume = baseVol();
       if (volume <= 0) {
         playing = false;
         call("criGameStop", Math.round((options.fade ?? 0.9) * 1000));
@@ -153,7 +153,7 @@ export function createMusic({ base, getOpts }) {
     },
     refresh() {
       if (dead) return;
-      const volume = vol();
+      const volume = baseVol();
       if (volume <= 0) {
         if (playing) {
           want = name;
@@ -175,7 +175,7 @@ export function createMusic({ base, getOpts }) {
     mood(value) {
       const next = Number(value);
       duck = Number.isFinite(next) ? Math.max(0, Math.min(1, next)) : 1;
-      if (playing) call("criGameVolume", vol(), 900);
+      if (playing) call("criGameDuck", duck, 900);
     },
     destroy() {
       if (dead) return;
