@@ -31,10 +31,18 @@ export class GameEngine {
   }
   setAppearanceSheet(spec) { this.player.sheet = buildSheet(this.kit, spec, { scale: this.opts?.sheetScale || 0.8 }); }
   dirFrom(dx, dy) { return dirFromVec(dx, dy); }
-  _fpsTick(dt) { this._fa = (this._fa || 0) * 0.9 + (1 / dt) * 0.1; const c = this.ctx; c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); c.fillStyle = "rgba(0,0,0,.45)"; c.fillRect(6, 70, 64, 20); c.fillStyle = "#fff"; c.font = "12px monospace"; c.fillText(Math.round(this._fa) + " fps", 12, 84); }
-  destroy() { this.running = false; cancelAnimationFrame(this._raf); this.offChange?.(); this.cv.removeEventListener("pointerdown", this._pd); this.cv.removeEventListener("pointerup", this._pu); clearTimeout(this._lt?.timer); window.removeEventListener("resize", this._rs); this._ro?.disconnect(); }
+  /** Options > Show FPS: the on-device evidence readout (V20-PERF-01). "fps" smoothed | avg ms | p95 ms of the last 120 frames | canvas scale (x1.75 = adaptive step) | mobs. Screenshot it for the A51 report. */
+  _fpsTick(dt) {
+    const ms = dt * 1000, ring = this._fr || (this._fr = []); ring.push(ms); if (ring.length > 120) ring.shift();
+    this._fa = (this._fa || 0) * 0.9 + (1 / dt) * 0.1;
+    if (!this._fs || (this._fn = (this._fn || 0) + 1) % 30 === 0) { const s = [...ring].sort((a, b) => a - b); this._fs = `${Math.round(this._fa)} fps · ${(ring.reduce((a, b) => a + b, 0) / ring.length).toFixed(1)} ms · p95 ${s[Math.min(s.length - 1, Math.floor(s.length * 0.95))].toFixed(0)}`; this._fs2 = `x${this.dpr.toFixed(2)} · ${this.cv.width}x${this.cv.height} · mobs ${this.grind?.mobs?.length || 0}`; }
+    // a DOM readout above the HUD (a canvas readout would sit UNDER the HUD plates); text is written only when it changes (every 30 frames)
+    if (!this._fpsEl) { const el = document.createElement("div"); el.style.cssText = "position:absolute;left:6px;top:38%;z-index:99;pointer-events:none;font:11px/1.3 monospace;color:#fff;background:rgba(0,0,0,.6);padding:3px 6px;border-radius:4px;white-space:pre"; this.cv.parentNode?.appendChild(el); this._fpsEl = el; this._fpsT = ""; }
+    const t = this._fs + "\n" + this._fs2; if (t !== this._fpsT) { this._fpsT = t; this._fpsEl.textContent = t; }
+  }
+  destroy() { this.running = false; cancelAnimationFrame(this._raf); this._fpsEl?.remove(); this.offChange?.(); this.cv.removeEventListener("pointerdown", this._pd); this.cv.removeEventListener("pointerup", this._pu); clearTimeout(this._lt?.timer); window.removeEventListener("resize", this._rs); this._ro?.disconnect(); }
   pauseLoop() { this.running = false; cancelAnimationFrame(this._raf); }   // render + simulation stop together (TV bubble hides the WebView); start() resumes
-  start() { if (this.running) return; this.running = true; this._last = performance.now(); const loop = (t) => { if (!this.running) return; const minDt = 1000 / (this.opts?.fps || 60) - 2; if (t - this._last < minDt) { this._raf = requestAnimationFrame(loop); return; } const dt = Math.min(0.05, (t - this._last) / 1000); this._last = t; this.update(dt); this.draw(); if (this.opts?.showFps) this._fpsTick(dt); this._raf = requestAnimationFrame(loop); }; this._raf = requestAnimationFrame(loop); this._saveT = 0; }
+  start() { if (this.running) return; this.running = true; this._last = performance.now(); const loop = (t) => { if (!this.running) return; const minDt = 1000 / (this.opts?.fps || 60) - 2; if (t - this._last < minDt) { this._raf = requestAnimationFrame(loop); return; } const ms = t - this._last, dt = Math.min(0.05, ms / 1000); this._last = t; this.update(dt); this.draw(); this._adapt(ms); if (this.opts?.showFps) this._fpsTick(dt); else if (this._fpsEl) { this._fpsEl.remove(); this._fpsEl = null; } this._raf = requestAnimationFrame(loop); }; this._raf = requestAnimationFrame(loop); this._saveT = 0; }
 
   // ------------------------------------------------------------ input
   _bind() {
@@ -51,8 +59,21 @@ export class GameEngine {
     this.cv.addEventListener("pointerdown", this._pd); this.cv.addEventListener("pointerup", this._pu);
     this._rs = () => this.resize(); window.addEventListener("resize", this._rs); if (typeof ResizeObserver !== "undefined") { this._ro = new ResizeObserver(() => this.resize()); this._ro.observe(this.cv); }
   }
+  /** adaptive render resolution (Build 434 perf, V20-PERF-01): the world canvas is fill-rate bound (frame cost scales with canvas pixels). When REAL gameplay frames stay far over budget
+   *  for 3 s the canvas resolution steps DOWN (never up, so it cannot flap), at most to the game's own "Medium" level (1.75) - a fast device is never touched. Travel / fades / long stalls (asset decode,
+   *  tab switch) are not evidence and reset the timer. opts.autoScale === false turns it off. */
+  _adapt(ms) {
+    const o = this.opts || {}; if (o.autoScale === false) return;
+    if (this.busy || this.fade > 0.01 || ms > 250) { this._slow = 0; this._ft = 0; return; }
+    this._ft = this._ft ? this._ft * 0.9 + ms * 0.1 : ms;
+    const goal = 1000 / (o.fps || 60), cap = this._autoCap || Math.min(o.dprCap || 2.5, window.devicePixelRatio || 1), floor = Math.min(cap, o.dprFloor || 1.75);
+    if (cap <= floor + 0.01 || this._ft < goal * 1.6) { this._slow = 0; return; }
+    this._slow += ms; if (this._slow < 3000) return;
+    const next = Math.max(floor, Math.max(cap - 0.75, Math.min(cap - 0.25, cap * Math.sqrt(goal * 1.2 / this._ft))));
+    this._slow = 0; this._ft = 0; this._autoCap = Math.round(next * 100) / 100; this.resize(); this.draw();   // resize clears the canvas, so redraw at once (no blank frame)
+  }
   resize() {
-    const r = this.cv.getBoundingClientRect(), dpr = Math.min(this.opts?.dprCap || 2.5, window.devicePixelRatio || 1); this.vw = r.width || 390; this.vh = r.height || 780; this.dpr = dpr;
+    const r = this.cv.getBoundingClientRect(), dpr = Math.min(this.opts?.dprCap || 2.5, this._autoCap || 99, window.devicePixelRatio || 1); this.vw = r.width || 390; this.vh = r.height || 780; this.dpr = dpr;
     this.cv.width = Math.round(this.vw * dpr); this.cv.height = Math.round(this.vh * dpr); this.zoom = Math.max(0.8, this.vw / 460);
   }
   screenToWorld(sx, sy) { return { x: this.cam.x + sx / this.zoom, y: this.cam.y + sy / this.zoom }; }
@@ -244,7 +265,8 @@ export class GameEngine {
     const c = this.ctx, w = this.world, z = this.zoom, dpr = this.dpr, vw = this.vw / z, vh = this.vh / z, cam = this.cam;
     c.setTransform(dpr * z, 0, 0, dpr * z, -cam.x * dpr * z, -cam.y * dpr * z); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high";
     c.fillStyle = "#2a2a22"; c.fillRect(cam.x - 2, cam.y - 2, vw + 4, vh + 4);
-    c.drawImage(w.ground, cam.x, cam.y, vw, vh, cam.x, cam.y, vw, vh);
+    // the ground is a 1 px/unit bake shown at ~2.2x, so the cheap bilinear filter looks the same as "high" (max 3/255 per pixel, measured) but costs far less on a full-screen blit
+    c.imageSmoothingQuality = "low"; c.drawImage(w.ground, cam.x, cam.y, vw, vh, cam.x, cam.y, vw, vh); c.imageSmoothingQuality = "high";
     const view = { x0: cam.x, y0: cam.y, x1: cam.x + vw, y1: cam.y + vh }, sun = this.sun(), hidden = (pr) => this.isHidden(pr);
     A.drawWater(c, w, this.time, view); A.drawGrass(c, w, this.time, view);
     // tile highlight for build mode

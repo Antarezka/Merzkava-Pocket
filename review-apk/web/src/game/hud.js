@@ -46,21 +46,23 @@ export function buildHud({ h, hud, eco, audio, api, getEngine }) {
   const badge = h("button", { type: "button", class: "hd-qbadge", "aria-label": "Quests", title: "Quests", onclick: () => { audio.tap(); api.openQuests(); } }, "!");
   const tabBtns = mk("div", "hd-tabs", ...TABS.map(([id, label]) => h("button", { type: "button", class: "hd-tab", "aria-label": label, onclick: () => { audio.tap(); if (tab === id && open) return; tab = id; open = true; renderTabs(true); } })));
   const quest = mk("div", "hd-quest hd-keep", mk("i", "hd-qa q0"), mk("i", "hd-qa q1"), mk("i", "hd-qa q2"), mk("i", "hd-qpatch"), tabBtns, badge, fold, mk("div", "hd-qpan", bodyEl));
+  let bodyKey = null;   // signature of what the quest/hero/log panel currently shows: the panel is rebuilt only when it changed (it used to be rebuilt + re-measured every 4th frame = DOM churn + forced layout)
   function renderTabs(swap) {
-    quest.classList.toggle("folded", !open); quest.dataset.tab = String(TABS.findIndex(([id]) => id === tab)); renderBody();
+    quest.classList.toggle("folded", !open); quest.dataset.tab = String(TABS.findIndex(([id]) => id === tab)); bodyKey = null; renderBody();
     if (swap) { bodyEl.scrollTop = 0; bodyEl.classList.remove("sw"); void bodyEl.offsetWidth; bodyEl.classList.add("sw"); }
   }
   function renderBody() {
-    if (!open) { bodyEl.replaceChildren(); return; }
+    if (!open) { bodyEl.replaceChildren(); bodyKey = null; return; }
     const top = bodyEl.scrollTop;
     if (tab === "quest") {
-      const list = eco.questList().filter((q) => !q.claimed).slice(0, 12);
+      const list = eco.questList().filter((q) => !q.claimed).slice(0, 12), key = "q" + list.map((q) => `${q.title}~${q.done ? 1 : 0}~${q.tutorial ? 1 : 0}~${Math.min(q.progress, q.target)}~${q.target}`).join("|"); if (key === bodyKey) return; bodyKey = key;
       bodyEl.replaceChildren(...(list.length ? list.map((q) => h("div", { class: "hd-q" + (q.done ? " done" : "") + (q.tutorial ? " tut" : ""), onclick: () => { audio.tap(); api.openQuests(); } }, mk("span", "hd-qt", q.title), mk("em", "", q.done ? "READY" : `${fmt(Math.min(q.progress, q.target))}/${q.target}`))) : [mk("p", "hd-none", "All quests claimed.")]));
       for (const t of bodyEl.querySelectorAll(".hd-qt")) shrink(t, 8);
     } else if (tab === "hero") {
       const hr = getHero(eco), st = statsOf(eco), pt = pointsOf(eco), g = getEngine()?.grind;
-      bodyEl.replaceChildren(...[["Realm", realmTitle(hr.lv)], ["Power", powerOf(st)], ["Wallet", fmt(eco.wallet()) + " xc"], ["Satiety", Math.round(cult(eco).sat) + "%"], ["Stat points", `${pt.free} free`], ["ATK / DEF", `${Math.round(st.atk)} / ${Math.round(st.def)}`], ["Max HP", st.maxHp], ["Qi", `${Math.floor(hr.qi ?? st.qiCap)} / ${st.qiCap}`], ["Crit", `${st.crit.toFixed(1)}% ×${(st.critDmg / 100).toFixed(2)}`], ["Deadly", `${st.deadly.toFixed(1)}%`], ["Chant −", `${st.chantRed.toFixed(1)}%`], ["Recovery −", `${st.recovRed.toFixed(1)}%`], ["Cooldown −", `${st.cdRed.toFixed(1)}%`], ["Evade", `${st.evade.toFixed(1)}%`], ["This run", g?.on ? `${g.session.kills} kills · +${g.session.exp} exp` : `${hr.kills || 0} kills total`]].map(([k, v]) => mk("div", "hd-stat", mk("span", "", k), mk("b", "", String(v)))));
-    } else bodyEl.replaceChildren(...(log.length ? log.slice(-12).reverse().map((l) => mk("p", "hd-ll", l.t)) : [mk("p", "hd-none", "Nothing yet.")]));
+      const rows = [["Realm", realmTitle(hr.lv)], ["Power", powerOf(st)], ["Wallet", fmt(eco.wallet()) + " xc"], ["Satiety", Math.round(cult(eco).sat) + "%"], ["Stat points", `${pt.free} free`], ["ATK / DEF", `${Math.round(st.atk)} / ${Math.round(st.def)}`], ["Max HP", st.maxHp], ["Qi", `${Math.floor(hr.qi ?? st.qiCap)} / ${st.qiCap}`], ["Crit", `${st.crit.toFixed(1)}% ×${(st.critDmg / 100).toFixed(2)}`], ["Deadly", `${st.deadly.toFixed(1)}%`], ["Chant −", `${st.chantRed.toFixed(1)}%`], ["Recovery −", `${st.recovRed.toFixed(1)}%`], ["Cooldown −", `${st.cdRed.toFixed(1)}%`], ["Evade", `${st.evade.toFixed(1)}%`], ["This run", g?.on ? `${g.session.kills} kills · +${g.session.exp} exp` : `${hr.kills || 0} kills total`]]; const key = "h" + JSON.stringify(rows); if (key === bodyKey) return; bodyKey = key;
+      bodyEl.replaceChildren(...rows.map(([k, v]) => mk("div", "hd-stat", mk("span", "", k), mk("b", "", String(v)))));
+    } else { const key = "l" + log.length + (log.length ? log[log.length - 1].t : ""); if (key === bodyKey) return; bodyKey = key; bodyEl.replaceChildren(...(log.length ? log.slice(-12).reverse().map((l) => mk("p", "hd-ll", l.t)) : [mk("p", "hd-none", "Nothing yet.")])); }
     bodyEl.style.scrollBehavior = "auto"; bodyEl.scrollTop = top; bodyEl.style.scrollBehavior = "";   // a refresh keeps the scroll position
   }
   // ---- target list (right edge, red plates)
