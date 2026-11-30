@@ -1471,11 +1471,15 @@ public final class PocketCriAudioRuntime {
     }
 
     public boolean gameEnter() {
-        return initialize();
+        if (!initialize()) return false;
+        gameMusicDuck = 1f;
+        gameMusicPaused = false;
+        return true;
     }
 
     public void gameExit() {
         if (!initialized || disposed) return;
+        gameMusicDuck = 1f;
         for (int channel : GAME_CHANNELS) {
             final long generation = generations[channel].incrementAndGet();
             cancelChannelFade(channel);
