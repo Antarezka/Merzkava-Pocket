@@ -41,6 +41,7 @@ window.addEventListener("merzkava:game-audio", event => {
     const state = audioDirector.getState();
     pocketAudioBeforeRpg = {
       track: state.track,
+      positionMs: Math.max(0, Number(native?.criGetMusicPositionMs?.()) || 0),
       wasPlaying: state.isPlaying || state.isStarting || state.motorRunning || state.needleDown,
       wasPaused: state.isPaused
     };
@@ -55,8 +56,12 @@ window.addEventListener("merzkava:game-audio", event => {
   pocketAudioBeforeRpg = null;
   if (!previous) return;
 
-  if (previous.wasPlaying) {
+  if (previous.wasPlaying && typeof native?.criPlayTrackFrom === "function") {
+    native.criPlayTrackFrom(previous.track, previous.positionMs);
+  } else if (previous.wasPlaying) {
     audioDirector.startPlayback();
+  } else if (previous.wasPaused && typeof native?.criPlayTrackPausedFrom === "function") {
+    native.criPlayTrackPausedFrom(previous.track, previous.positionMs);
   } else if (previous.wasPaused && typeof native?.criPlayTrackPaused === "function") {
     native.criPlayTrackPaused(previous.track);
   }
