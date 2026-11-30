@@ -201,6 +201,7 @@ public final class PocketCriAudioRuntime {
     private volatile int effectsVolume = 76;
     private volatile int gameMusicVolume = 55;
     private volatile int gameEffectsVolume = 80;
+    private volatile float gameMusicDuck = 1f;
     private volatile boolean gameMusicPaused;
     private volatile long gameMusicDurationMs;
     private volatile long gameMusicPositionBaseMs;
@@ -1351,8 +1352,9 @@ public final class PocketCriAudioRuntime {
             @Override public void onReady(File wav, AudioMetadata metadata) {
                 if (disposed || generation != generations[GAME_CHANNEL_MUSIC].get()) return;
                 float safeVolume = effectiveChannelVolume(GAME_CHANNEL_MUSIC);
+                float initialDuck = Math.max(0f, Math.min(1f, gameMusicDuck));
                 Runnable onStarted = () -> {
-                    if (fadeMs > 0) fadeChannelTo(GAME_CHANNEL_MUSIC, 1f, fadeMs, null);
+                    if (fadeMs > 0) fadeChannelTo(GAME_CHANNEL_MUSIC, gameMusicDuck, fadeMs, null);
                     if (gameMusicPaused) {
                         commands.execute(() -> {
                             if (!disposed && generation == generations[GAME_CHANNEL_MUSIC].get()) {
@@ -1363,7 +1365,7 @@ public final class PocketCriAudioRuntime {
                 };
                 startFileAtVolume(
                     GAME_CHANNEL_MUSIC, wav, FORMAT_WAVE, metadata, safeVolume,
-                    fadeMs > 0 ? 0f : 1f, loop, startAtMs, generation, onStarted
+                    fadeMs > 0 ? 0f : initialDuck, loop, startAtMs, generation, onStarted
                 );
             }
             @Override public void onError(String message, Exception cause) {
@@ -1430,9 +1432,16 @@ public final class PocketCriAudioRuntime {
         if (!initialized || disposed) return false;
         final float safe = Math.max(0f, Math.min(1f, value));
         gameMusicVolume = Math.round(safe * 100f);
-        float effective = effectiveChannelVolume(GAME_CHANNEL_MUSIC);
-        if (durationMs > 0) fadeChannelTo(GAME_CHANNEL_MUSIC, effective, durationMs, null);
-        else setChannelVolume(GAME_CHANNEL_MUSIC, effective);
+        // The player base gain follows the Music slider. CRI Tween is reserved
+        // for separate day/night mood ducking so the two controls never multiply twice.
+        setChannelVolume(GAME_CHANNEL_MUSIC, effectiveChannelVolume(GAME_CHANNEL_MUSIC));
+        return true;
+    }
+
+    public boolean gameSetMusicDuck(float value, int durationMs) {
+        if (!initialized || disposed) return false;
+        gameMusicDuck = Math.max(0f, Math.min(1f, value));
+        fadeChannelTo(GAME_CHANNEL_MUSIC, gameMusicDuck, Math.max(0, durationMs), null);
         return true;
     }
 
