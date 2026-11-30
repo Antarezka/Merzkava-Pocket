@@ -33,7 +33,7 @@ test("RPG BGM keys map only to the dedicated RPG ADX filenames", async () => {
 test("Pocket CRI bridge exposes twelve RPG channels in eighteen total player slots", () => {
   for (const method of [
     "criGameEnter", "criGamePlay", "criGameSfx", "criGameTimeMs",
-    "criGamePause", "criGameStop", "criGameVolume", "criGameExit"
+    "criGamePause", "criGameStop", "criGameVolume", "criGameDuck", "criGameExit"
   ]) {
     assert.ok(bridgeSource.includes(method), "PocketNativeBridge must expose " + method);
   }
@@ -61,6 +61,8 @@ test("RPG audio never calls Pocket vinyl methods or browser audio playback", () 
   assert.match(gameAudioSource, /call\("criGameSfx"/);
   assert.match(gameAudioSource, /call\("criGameTimeMs"\)/);
   assert.match(gameAudioSource, /if \(hidden\) call\("criGamePause", true\)/);
+  assert.match(gameAudioSource, /call\("criGameDuck", duck, 900\)/);
+  assert.match(runtimeSource, /gameSetMusicDuck\(float value, int durationMs\)/);
   assert.match(gameAudioSource, /RPG audio uses channels 6–17/);
   assert.match(runtimeSource, /CHANNEL_MUSIC\s*=\s*0/);
   assert.match(runtimeSource, /CHANNEL_DOOR_RATTLE\s*=\s*5/);
@@ -83,6 +85,7 @@ test("Game adapter sends music, SFX, pause and volume calls through the RPG brid
     criGamePause(paused) { calls.push(["pause", paused]); return true; },
     criGameStop(fade) { calls.push(["stop", fade]); return true; },
     criGameVolume(volume, fade) { calls.push(["volume", volume, fade]); return true; },
+    criGameDuck(multiplier, fade) { calls.push(["duck", multiplier, fade]); return true; },
     criGameExit() { calls.push(["exit"]); }
   };
 
@@ -132,7 +135,7 @@ test("Game adapter sends music, SFX, pause and volume calls through the RPG brid
     window.dispatchEvent(new CustomEvent("pocket:render-mode", { detail: { mode: "bubble" } }));
     assert.ok(calls.some(call => call[0] === "pause" && call[1] === true));
     music.mood(0.65);
-    assert.ok(calls.some(call => call[0] === "volume" && call[2] === 900));
+    assert.ok(calls.some(call => call[0] === "duck" && call[1] === 0.65 && call[2] === 900));
     music.play("beatmap4");
     assert.ok(calls.some(call => call[0] === "play" && call[1] === "beatmap4"));
     assert.deepEqual(calls.filter(call => call[0] === "pause").at(-1), ["pause", true],
