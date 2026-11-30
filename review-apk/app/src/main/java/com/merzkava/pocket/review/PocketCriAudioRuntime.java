@@ -1484,6 +1484,8 @@ public final class PocketCriAudioRuntime {
         if (!initialize()) return false;
         gameMusicDuck = 1f;
         gameMusicPaused = false;
+        gamePausedByFocusLoss = false;
+        gameResumeAfterFocusLoss = false;
         return true;
     }
 
