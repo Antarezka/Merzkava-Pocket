@@ -37,19 +37,20 @@ test("Pocket CRI bridge exposes the RPG-only API and a twelve-channel player all
   ]) {
     assert.ok(bridgeSource.includes(method), "PocketNativeBridge must expose " + method);
   }
-  assert.match(nativeSource, /kChannelCount\s*=\s*12/);
+  assert.match(nativeSource, /kChannelCount\s*=\s*18/);
   assert.match(runtimeSource, /GAME_CHANNEL_MUSIC\s*=\s*6/);
   assert.match(runtimeSource, /GAME_CHANNEL_UI\s*=\s*7/);
   assert.match(runtimeSource, /GAME_CHANNEL_COMBAT\s*=\s*8/);
   assert.match(runtimeSource, /GAME_CHANNEL_WORLD\s*=\s*9/);
   assert.match(runtimeSource, /GAME_CHANNEL_FOOTSTEPS\s*=\s*10/);
   assert.match(runtimeSource, /GAME_CHANNEL_AMBIENCE\s*=\s*11/);
+  assert.match(runtimeSource, /GAME_CHANNEL_CINEMATIC\s*=\s*17/);
   assert.match(runtimeSource, /GAME_CHANNELS\s*=\s*\{/);
   assert.match(runtimeSource, /copyBundledGameAudio\(\)/);
   assert.match(runtimeSource, /prepareAdxForCri\(file, GAME_CHANNEL_MUSIC/);
   assert.match(runtimeSource, /prepareAdxForCri\(file, channel/);
   assert.match(runtimeSource, /GAME_CHANNEL_MUSIC,\s*wav,\s*FORMAT_WAVE/);
-  assert.match(workflowSource, /kChannelCount = 12/);
+  assert.match(workflowSource, /kChannelCount = 18/);
 });
 
 test("RPG audio never calls Pocket vinyl methods or browser audio playback", () => {
