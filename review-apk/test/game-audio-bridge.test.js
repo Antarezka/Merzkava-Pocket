@@ -30,7 +30,7 @@ test("RPG BGM keys map only to the dedicated RPG ADX filenames", async () => {
   assert.match(bankReadme, /The_Unfortunate_Sleeping_God\.mp3/);
 });
 
-test("Pocket CRI bridge exposes the RPG-only API and a twelve-channel player allocation", () => {
+test("Pocket CRI bridge exposes twelve RPG channels in eighteen total player slots", () => {
   for (const method of [
     "criGameEnter", "criGamePlay", "criGameSfx", "criGameTimeMs",
     "criGamePause", "criGameStop", "criGameVolume", "criGameExit"
@@ -60,6 +60,8 @@ test("RPG audio never calls Pocket vinyl methods or browser audio playback", () 
   assert.match(gameAudioSource, /call\("criGamePlay"/);
   assert.match(gameAudioSource, /call\("criGameSfx"/);
   assert.match(gameAudioSource, /call\("criGameTimeMs"\)/);
+  assert.match(gameAudioSource, /if \(hidden\) call\("criGamePause", true\)/);
+  assert.match(gameAudioSource, /RPG audio uses channels 6–17/);
   assert.match(runtimeSource, /CHANNEL_MUSIC\s*=\s*0/);
   assert.match(runtimeSource, /CHANNEL_DOOR_RATTLE\s*=\s*5/);
   assert.match(runtimeSource, /GAME_CHANNEL_MUSIC\s*=\s*6/);
@@ -131,6 +133,10 @@ test("Game adapter sends music, SFX, pause and volume calls through the RPG brid
     assert.ok(calls.some(call => call[0] === "pause" && call[1] === true));
     music.mood(0.65);
     assert.ok(calls.some(call => call[0] === "volume" && call[2] === 900));
+    music.play("beatmap4");
+    assert.ok(calls.some(call => call[0] === "play" && call[1] === "beatmap4"));
+    assert.deepEqual(calls.filter(call => call[0] === "pause").at(-1), ["pause", true],
+      "a new track must inherit bubble-mode pause");
 
     music.stop(0.25);
     assert.ok(calls.some(call => call[0] === "stop" && call[1] === 250));
