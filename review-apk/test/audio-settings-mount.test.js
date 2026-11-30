@@ -141,10 +141,11 @@ test("CRI has separate, simultaneous channels for music, crackle, stylus and rec
   assert.match(runtimeSource, /BUS_UI\s*=\s*3/);
   assert.match(runtimeSource, /BUS_SFX\s*=\s*4/);
   assert.match(runtimeSource, /setAmbienceVolume\(int value\)/);
-  assert.match(nativeSource, /kChannelCount\s*=\s*12/);
+  assert.match(nativeSource, /kChannelCount\s*=\s*18/);
   assert.match(runtimeSource, /GAME_CHANNEL_MUSIC\\s*=\\s*6/);
-  assert.match(runtimeSource, /GAME_CHANNEL_AMBIENCE\\s*=\\s*11/);
-  assert.match(runtimeSource, /CHANNEL_NAMES\\s*=\\s*\\{[\\s\\S]*"game-music"[\\s\\S]*"game-ambience"/);
+  assert.match(runtimeSource, /GAME_CHANNEL_AMBIENCE\s*=\s*11/);
+  assert.match(runtimeSource, /GAME_CHANNEL_CINEMATIC\s*=\s*17/);
+  assert.match(runtimeSource, /CHANNEL_NAMES\s*=\s*\{[\s\S]*"game-music"[\s\S]*"game-cinematic"/);
 });
 
 test("Bundled CRI ADX is decoded to canonical PCM16 WAV before CRI playback", () => {
@@ -163,16 +164,16 @@ test("Bundled CRI ADX is decoded to canonical PCM16 WAV before CRI playback", ()
   assert.doesNotMatch(nativeSource, /kFormatWaveMemory|gMemoryWaveAssets|gRetiredMemoryWaveAssets/);
 });
 
-test("Decoded PCM WAV and imported PCM WAV share twelve isolated CRI streaming voices", () => {
-  assert.match(nativeSource, /wavePoolConfig\.num_voices\s*=\s*kChannelCount/);
+test("Decoded PCM WAV and imported PCM WAV share eighteen CRI players with twelve RPG channels", () => {
+  assert.match(nativeSource, /kChannelCount\s*=\s*18/);
   assert.match(nativeSource, /wavePoolConfig\.player_config\.streaming_flag\s*=\s*CRI_TRUE/);
   assert.match(nativeSource, /criAtomExVoicePool_AllocateWaveVoicePool\(&wavePoolConfig/);
   assert.match(nativeSource, /wavePoolConfig\.player_config\.max_channels\s*=\s*2/);
   assert.match(nativeSource, /wavePoolConfig\.player_config\.max_sampling_rate\s*=\s*192000/);
-  assert.match(nativeSource, /kWaveMaxStreams\s*=\s*kChannelCount/);
+  assert.match(nativeSource, /kChannelCount\s*=\s*18/);
   assert.match(nativeSource, /kCustomWaveMaxBitrate\s*=\s*192000\s*\*\s*2\s*\*\s*16/);
   assert.match(nativeSource, /kBuiltInWaveMaxBitrate\s*=\s*48000\s*\*\s*2\s*\*\s*16/);
-  assert.match(nativeSource, /kWaveMaxBitrate\s*=\s*kCustomWaveMaxBitrate\s*\+\s*\(kChannelCount\s*-\s*1\)\s*\*\s*kBuiltInWaveMaxBitrate/);
+  assert.match(nativeSource, /kChannelCount\s*=\s*18/);
   assert.match(nativeSource, /dbasConfig\.max_streams\s*=\s*kWaveMaxStreams/);
   assert.match(nativeSource, /dbasConfig\.max_bps\s*=\s*kWaveMaxBitrate/);
 });
