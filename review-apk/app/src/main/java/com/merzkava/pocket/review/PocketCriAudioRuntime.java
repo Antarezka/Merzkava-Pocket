@@ -203,6 +203,8 @@ public final class PocketCriAudioRuntime {
     private volatile int gameEffectsVolume = 80;
     private volatile float gameMusicDuck = 1f;
     private volatile boolean gameMusicPaused;
+    private volatile boolean gamePausedByFocusLoss;
+    private volatile boolean gameResumeAfterFocusLoss;
     private volatile long gameMusicDurationMs;
     private volatile long gameMusicPositionBaseMs;
 
@@ -1340,6 +1342,7 @@ public final class PocketCriAudioRuntime {
         }
         gameMusicDurationMs = sourceMetadata.durationMs;
         gameMusicVolume = Math.round(Math.max(0f, Math.min(1f, volume)) * 100f);
+        requestMusicFocus();
         long requestedStartMs = Math.max(0L, startTimeMs);
         if (gameMusicDurationMs > 0L) requestedStartMs = Math.min(requestedStartMs, gameMusicDurationMs - 1L);
         final long startAtMs = requestedStartMs;
@@ -1355,7 +1358,7 @@ public final class PocketCriAudioRuntime {
                 float initialDuck = Math.max(0f, Math.min(1f, gameMusicDuck));
                 Runnable onStarted = () -> {
                     if (fadeMs > 0) fadeChannelTo(GAME_CHANNEL_MUSIC, gameMusicDuck, fadeMs, null);
-                    if (gameMusicPaused) {
+                    if (gameMusicPaused || gamePausedByFocusLoss) {
                         commands.execute(() -> {
                             if (!disposed && generation == generations[GAME_CHANNEL_MUSIC].get()) {
                                 nativePause(GAME_CHANNEL_MUSIC, true);
@@ -1420,10 +1423,11 @@ public final class PocketCriAudioRuntime {
     public boolean gamePauseMusic(boolean paused) {
         if (!initialized || disposed) return false;
         gameMusicPaused = paused;
+        final boolean effectivePause = gameMusicPaused || gamePausedByFocusLoss;
         commands.execute(() -> {
             if (disposed) return;
-            nativePause(GAME_CHANNEL_MUSIC, paused);
-            publish("game-music", paused ? "paused" : "playing", "");
+            nativePause(GAME_CHANNEL_MUSIC, effectivePause);
+            publish("game-music", effectivePause ? "paused" : "playing", "");
         });
         return true;
     }
@@ -1611,7 +1615,7 @@ public final class PocketCriAudioRuntime {
 
     private String stateForStatus(int channel, int status) {
         if (channel == CHANNEL_MUSIC && (musicPaused || pauseRequested)) return "paused";
-        if (channel == GAME_CHANNEL_MUSIC && gameMusicPaused) return "paused";
+        if (channel == GAME_CHANNEL_MUSIC && (gameMusicPaused || gamePausedByFocusLoss)) return "paused";
         switch (status) {
             case 1: return "preparing";
             case 2: return "playing";
@@ -1657,6 +1661,13 @@ public final class PocketCriAudioRuntime {
             resumeAfterFocusLoss = change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT &&
                 !musicPaused && musicStreamActive;
             pausedByFocusLoss = true;
+            gameResumeAfterFocusLoss = change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT && !gameMusicPaused;
+            gamePausedByFocusLoss = true;
+            if (initialized && !disposed) {
+                commands.execute(() -> {
+                    if (!disposed) nativePause(GAME_CHANNEL_MUSIC, true);
+                });
+            }
             pauseMusic(true);
         } else if (change == AudioManager.AUDIOFOCUS_GAIN) {
             // Restore the complete CRI mix smoothly after ducking or interruption.
@@ -1672,6 +1683,15 @@ public final class PocketCriAudioRuntime {
                 fadeChannelTo(CHANNEL_MUSIC, 1f, 180L, null);
                 fadeChannelTo(CHANNEL_VINYL_CRACKLE, 1f, 180L, null);
             }
+            if (gameResumeAfterFocusLoss) gamePausedByFocusLoss = false;
+            gameResumeAfterFocusLoss = false;
+            if (initialized && !disposed) {
+                final boolean effectivePause = gameMusicPaused || gamePausedByFocusLoss;
+                commands.execute(() -> {
+                    if (!disposed) nativePause(GAME_CHANNEL_MUSIC, effectivePause);
+                });
+            }
+            fadeChannelTo(GAME_CHANNEL_MUSIC, gameMusicDuck, 180L, null);
         } else if (change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) {
             fadeChannelTo(CHANNEL_MUSIC, 0.25f, 150L, null);
             fadeChannelTo(CHANNEL_VINYL_CRACKLE, 0.25f, 150L, null);
@@ -1679,6 +1699,7 @@ public final class PocketCriAudioRuntime {
             fadeChannelTo(CHANNEL_RECORD, 0.25f, 150L, null);
             fadeChannelTo(CHANNEL_DOOR_CHIME, 0.25f, 150L, null);
             fadeChannelTo(CHANNEL_DOOR_RATTLE, 0.25f, 150L, null);
+            fadeChannelTo(GAME_CHANNEL_MUSIC, gameMusicDuck * 0.25f, 150L, null);
         }
     }
 
