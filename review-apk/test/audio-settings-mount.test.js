@@ -142,7 +142,7 @@ test("CRI has separate, simultaneous channels for music, crackle, stylus and rec
   assert.match(runtimeSource, /BUS_SFX\s*=\s*4/);
   assert.match(runtimeSource, /setAmbienceVolume\(int value\)/);
   assert.match(nativeSource, /kChannelCount\s*=\s*18/);
-  assert.match(runtimeSource, /GAME_CHANNEL_MUSIC\\s*=\\s*6/);
+  assert.match(runtimeSource, /GAME_CHANNEL_MUSIC\s*=\s*6/);
   assert.match(runtimeSource, /GAME_CHANNEL_AMBIENCE\s*=\s*11/);
   assert.match(runtimeSource, /GAME_CHANNEL_CINEMATIC\s*=\s*17/);
   assert.match(runtimeSource, /CHANNEL_NAMES\s*=\s*\{[\s\S]*"game-music"[\s\S]*"game-cinematic"/);
@@ -170,10 +170,10 @@ test("Decoded PCM WAV and imported PCM WAV share eighteen CRI players with twelv
   assert.match(nativeSource, /criAtomExVoicePool_AllocateWaveVoicePool\(&wavePoolConfig/);
   assert.match(nativeSource, /wavePoolConfig\.player_config\.max_channels\s*=\s*2/);
   assert.match(nativeSource, /wavePoolConfig\.player_config\.max_sampling_rate\s*=\s*192000/);
-  assert.match(nativeSource, /kChannelCount\s*=\s*18/);
+
   assert.match(nativeSource, /kCustomWaveMaxBitrate\s*=\s*192000\s*\*\s*2\s*\*\s*16/);
   assert.match(nativeSource, /kBuiltInWaveMaxBitrate\s*=\s*48000\s*\*\s*2\s*\*\s*16/);
-  assert.match(nativeSource, /kChannelCount\s*=\s*18/);
+
   assert.match(nativeSource, /dbasConfig\.max_streams\s*=\s*kWaveMaxStreams/);
   assert.match(nativeSource, /dbasConfig\.max_bps\s*=\s*kWaveMaxBitrate/);
 });
@@ -353,7 +353,6 @@ test("The Audio Director tracks ambience failures separately from BGM playback",
   assert.equal(director.getState().status, "playing");
   assert.equal(director.getState().ambienceStatus, "error");
 });
-
 
 test("Startup requests BGM first and unlocks mechanical cues only after native PLAYING", async () => {
   const { createPocketAudioDirector } = await import("../web/src/pocket-audio-director.js?startup-sequence-test");
@@ -678,7 +677,6 @@ test("Floating window transitions reuse the same CRI runtime and do not pause pl
   assert.match(source, /activeTurntableMotion\?\.setRenderEnabled\(!bubbleVisualSuspended\)/);
 });
 
-
 test("Seven Merzkava Official Theme ADX tracks are listed as protected built-in BGM", () => {
   for (let number = 1; number <= 7; number++) {
     const id = "officialtheme" + number;
@@ -710,7 +708,6 @@ test("Settings music picker imports ADX directly and reuses the native CRI ADX d
   assert.match(runtimeSource, /PocketAdxDecoder\.decodeToWav\(source, wav\)/);
   assert.match(bridgeSource, /trackId \+ "\.adx"/);
 });
-
 
 test("Stale stylus callbacks cannot unlock the deck before native music readiness", async () => {
   const { createPocketAudioDirector } = await import("../web/src/pocket-audio-director.js?stale-stylus-gate-test");
@@ -772,7 +769,6 @@ test("Turntable hard-stop cancels queued frames during a record load", async () 
   assert.equal(motion.getState().running,false);
   motion.dispose();
 });
-
 
 test("Boot warms the music library before splash-triggered playback without changing CRI output tuning", () => {
   assert.ok(source.includes("native?.criPrewarmMusicLibrary?.(audioDirector.getState().track)"));
