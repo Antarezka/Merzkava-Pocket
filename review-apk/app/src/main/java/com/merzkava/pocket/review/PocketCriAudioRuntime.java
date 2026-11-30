@@ -715,22 +715,6 @@ public final class PocketCriAudioRuntime {
     }
 
     public boolean playTrack(String trackId) {
-        return playTrack(trackId, 0L, false);
-    }
-
-    public boolean playTrackFrom(String trackId, long startTimeMs) {
-        return playTrack(trackId, startTimeMs, false);
-    }
-
-    public boolean playTrackPaused(String trackId) {
-        return playTrack(trackId, 0L, true);
-    }
-
-    public boolean playTrackPausedFrom(String trackId, long startTimeMs) {
-        return playTrack(trackId, startTimeMs, true);
-    }
-
-    private boolean playTrack(String trackId, long startTimeMs, boolean startPaused) {
         if (!initialize()) return false;
         final String id = trackId == null ? "" : trackId.trim().toLowerCase(java.util.Locale.ROOT);
         final File file;
@@ -760,18 +744,13 @@ public final class PocketCriAudioRuntime {
         }
         currentTrackId = id;
         currentTrackTitle = resolveTrackTitle(id, file);
+        mediaPositionBaseMs = 0L;
         try {
             AudioMetadata sourceMetadata = readAudioMetadata(file, pcmWave ? FORMAT_WAVE : FORMAT_ADX);
             currentMusicDurationMs = sourceMetadata.durationMs;
         } catch (Exception ignored) {
             currentMusicDurationMs = 0L;
         }
-        long requestedStartMs = Math.max(0L, startTimeMs);
-        if (currentMusicDurationMs > 0L) {
-            requestedStartMs = Math.min(requestedStartMs, currentMusicDurationMs - 1L);
-        }
-        final long startAtMs = requestedStartMs;
-        mediaPositionBaseMs = startAtMs;
 
         // Treat every selection as a fresh CRI transaction. Cancel old fades,
         // SFX and decode callbacks, then stop the previous side before preparing
@@ -779,7 +758,7 @@ public final class PocketCriAudioRuntime {
         warmBuiltInAdx("stylus-drop");
         requestMusicFocus();
         pausedByFocusLoss = false;
-        final boolean keepPaused = startPaused || pauseRequested || musicPaused;
+        final boolean keepPaused = pauseRequested || musicPaused;
         final long generation = generations[CHANNEL_MUSIC].incrementAndGet();
         final long ambienceGeneration = generations[CHANNEL_VINYL_CRACKLE].incrementAndGet();
         final long stylusGeneration = generations[CHANNEL_STYLUS].incrementAndGet();
@@ -821,12 +800,12 @@ public final class PocketCriAudioRuntime {
                 publish("music", "error", safeMessage(error), generation);
                 return false;
             }
-            beginMusicPlayback(file, FORMAT_WAVE, metadata, generation, keepPaused, startAtMs);
+            beginMusicPlayback(file, FORMAT_WAVE, metadata, generation, keepPaused, 0L);
         } else {
             prepareAdxForCri(file, CHANNEL_MUSIC, generation, new AudioPrepared() {
                 @Override public void onReady(File wav, AudioMetadata metadata) {
                     if (disposed || generation != generations[CHANNEL_MUSIC].get()) return;
-                    beginMusicPlayback(wav, FORMAT_WAVE, metadata, generation, keepPaused, startAtMs);
+                    beginMusicPlayback(wav, FORMAT_WAVE, metadata, generation, keepPaused, 0L);
                 }
                 @Override public void onError(String message, Exception cause) {
                     if (disposed || generation != generations[CHANNEL_MUSIC].get()) return;
@@ -1102,10 +1081,6 @@ public final class PocketCriAudioRuntime {
         long elapsed = nativeGetTime(CHANNEL_MUSIC);
         if (elapsed < 0L) return Math.min(mediaPositionBaseMs, duration);
         return Math.max(0L, (mediaPositionBaseMs + elapsed) % duration);
-    }
-
-    public long getMusicPositionMs() {
-        return currentMediaPositionMs();
     }
 
     private void updateMediaNotification() {
