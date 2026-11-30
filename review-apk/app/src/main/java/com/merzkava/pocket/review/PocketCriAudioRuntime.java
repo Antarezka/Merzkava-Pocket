@@ -59,6 +59,13 @@ public final class PocketCriAudioRuntime {
     private static final int CHANNEL_RECORD = 3;
     private static final int CHANNEL_DOOR_CHIME = 4;
     private static final int CHANNEL_DOOR_RATTLE = 5;
+    // The Pocket app retains channels 0–5. The RPG owns isolated CRI players 6–11.
+    private static final int GAME_CHANNEL_MUSIC = 6;
+    private static final int GAME_CHANNEL_UI = 7;
+    private static final int GAME_CHANNEL_COMBAT = 8;
+    private static final int GAME_CHANNEL_WORLD = 9;
+    private static final int GAME_CHANNEL_FOOTSTEPS = 10;
+    private static final int GAME_CHANNEL_AMBIENCE = 11;
     private static final int FORMAT_ADX = 1;
     private static final int FORMAT_WAVE = 2;
     private static final int BOOT_STREAM_HEAD_BYTES = 512 * 1024;
@@ -83,8 +90,29 @@ public final class PocketCriAudioRuntime {
         BUILT_IN.put("door-rattle", "door-rattle.adx");
     }
 
-    private static final String[] CHANNEL_NAMES = {"music", "vinyl-crackle", "stylus", "record", "door-chime", "door-rattle"};
-    private static final int[] CHANNELS = {CHANNEL_MUSIC, CHANNEL_VINYL_CRACKLE, CHANNEL_STYLUS, CHANNEL_RECORD, CHANNEL_DOOR_CHIME, CHANNEL_DOOR_RATTLE};
+    private static final String[] CHANNEL_NAMES = {
+        "music", "vinyl-crackle", "stylus", "record", "door-chime", "door-rattle",
+        "game-music", "game-ui", "game-combat", "game-world", "game-footsteps", "game-ambience"
+    };
+    private static final int[] CHANNELS = {
+        CHANNEL_MUSIC, CHANNEL_VINYL_CRACKLE, CHANNEL_STYLUS, CHANNEL_RECORD, CHANNEL_DOOR_CHIME, CHANNEL_DOOR_RATTLE,
+        GAME_CHANNEL_MUSIC, GAME_CHANNEL_UI, GAME_CHANNEL_COMBAT, GAME_CHANNEL_WORLD, GAME_CHANNEL_FOOTSTEPS, GAME_CHANNEL_AMBIENCE
+    };
+    private static final int[] GAME_CHANNELS = {
+        GAME_CHANNEL_MUSIC, GAME_CHANNEL_UI, GAME_CHANNEL_COMBAT,
+        GAME_CHANNEL_WORLD, GAME_CHANNEL_FOOTSTEPS, GAME_CHANNEL_AMBIENCE
+    };
+
+    private static final Map<String, String> GAME_BGM_ASSETS = new HashMap<>();
+    static {
+        GAME_BGM_ASSETS.put("menu", "menu.adx");
+        GAME_BGM_ASSETS.put("beatmap1", "beatmap1.adx");
+        GAME_BGM_ASSETS.put("beatmap2", "beatmap2.adx");
+        GAME_BGM_ASSETS.put("beatmap3", "beatmap3.adx");
+        GAME_BGM_ASSETS.put("beatmap4", "beatmap4.adx");
+        GAME_BGM_ASSETS.put("beatmap5", "beatmap5.adx");
+        GAME_BGM_ASSETS.put("day", "day.adx");
+    }
 
     // Logical buses mapped to dedicated CRI players. These are player-gain routes,
     // not Atom Craft Categories; authored ACF/ACB banks are required for true Categories.
@@ -93,8 +121,11 @@ public final class PocketCriAudioRuntime {
     private static final int BUS_MECHANICAL = 2;
     private static final int BUS_UI = 3;
     private static final int BUS_SFX = 4;
+    private static final int BUS_GAME_MUSIC = 5;
+    private static final int BUS_GAME_SFX = 6;
     private static final int[] CHANNEL_BUSES = {
-        BUS_MUSIC, BUS_AMBIENCE, BUS_MECHANICAL, BUS_MECHANICAL, BUS_UI, BUS_SFX
+        BUS_MUSIC, BUS_AMBIENCE, BUS_MECHANICAL, BUS_MECHANICAL, BUS_UI, BUS_SFX,
+        BUS_GAME_MUSIC, BUS_GAME_SFX, BUS_GAME_SFX, BUS_GAME_SFX, BUS_GAME_SFX, BUS_GAME_SFX
     };
 
     static {
@@ -117,16 +148,12 @@ public final class PocketCriAudioRuntime {
     private final ExecutorService commands = Executors.newSingleThreadExecutor();
     private final ExecutorService pcmDecoder = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
-    private final AtomicLong[] generations = {
-        new AtomicLong(), new AtomicLong(), new AtomicLong(), new AtomicLong(), new AtomicLong(), new AtomicLong()
-    };
-    private final AtomicLong[] fadeGenerations = {
-        new AtomicLong(), new AtomicLong(), new AtomicLong(), new AtomicLong(), new AtomicLong(), new AtomicLong()
-    };
+    private final AtomicLong[] generations = new AtomicLong[12];
+    private final AtomicLong[] fadeGenerations = new AtomicLong[12];
     private final Object fadeLock = new Object();
-    private final Runnable[] fadeJobs = new Runnable[6];
+    private final Runnable[] fadeJobs = new Runnable[12];
     private final AtomicLong pauseTransition = new AtomicLong();
-    private final int[] lastStatuses = {-1, -1, -1, -1, -1, -1};
+    private final int[] lastStatuses = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
     private MediaSession mediaSession;
     private NotificationManager mediaNotificationManager;
     private volatile String currentTrackId = "";
@@ -159,11 +186,20 @@ public final class PocketCriAudioRuntime {
     private volatile int musicVolume = 68;
     private volatile int ambienceVolume = 34;
     private volatile int effectsVolume = 76;
+    private volatile int gameMusicVolume = 55;
+    private volatile int gameEffectsVolume = 80;
+    private volatile boolean gameMusicPaused;
+    private volatile long gameMusicDurationMs;
+    private volatile long gameMusicPositionBaseMs;
 
     public PocketCriAudioRuntime(Activity activity, WebView webView) {
         this.activity = activity;
         this.webView = webView;
         this.audioManager = (AudioManager) activity.getSystemService(Context.AUDIO_SERVICE);
+        for (int i = 0; i < generations.length; i++) {
+            generations[i] = new AtomicLong();
+            fadeGenerations[i] = new AtomicLong();
+        }
     }
 
     public synchronized boolean initialize() {
@@ -171,6 +207,7 @@ public final class PocketCriAudioRuntime {
         if (initialized) return true;
         try {
             copyBundledAudio();
+            copyBundledGameAudio();
             // The application Context lets CRI read the handset's real output
             // sample rate and buffer geometry before the native renderer opens.
             boolean ready = nativeInit(activity.getApplicationContext());
@@ -185,7 +222,7 @@ public final class PocketCriAudioRuntime {
                 return false;
             }
             createMediaSession();
-            Log.i(TAG, "CRI ADX LE initialized; Pocket audio is routed through one native runtime.");
+            Log.i(TAG, "CRI ADX LE initialized; Pocket uses channels 0–5 and RPG uses isolated channels 6–11.");
             return true;
         } catch (Exception error) {
             Log.e(TAG, "CRI initialization failed", error);
@@ -589,6 +626,59 @@ public final class PocketCriAudioRuntime {
                 throw new IllegalStateException("Could not invalidate an outdated decoded WAV: " + name);
             }
         }
+    }
+
+    private void copyBundledGameAudio() throws Exception {
+        AssetManager assets = activity.getAssets();
+        String[] names = assets.list("cri-game-audio");
+        if (names == null || names.length == 0) {
+            Log.w(TAG, "No dedicated RPG CRI ADX bank is packaged yet; RPG audio requests will report missing assets.");
+            return;
+        }
+        File directory = new File(activity.getFilesDir(), "cri-game-audio");
+        if (!directory.isDirectory() && !directory.mkdirs()) {
+            throw new IllegalStateException("Could not create the private RPG CRI audio directory.");
+        }
+        File pcmDirectory = new File(activity.getFilesDir(), "cri-game-audio-pcm");
+        if (!pcmDirectory.isDirectory() && !pcmDirectory.mkdirs()) {
+            throw new IllegalStateException("Could not create the private RPG decoded-audio cache.");
+        }
+        for (String name : names) {
+            if (!name.toLowerCase(java.util.Locale.ROOT).endsWith(".adx")) continue;
+            if (!name.matches("[A-Za-z0-9._-]+")) {
+                throw new IllegalStateException("Unsafe RPG CRI audio asset name.");
+            }
+            File target = new File(directory, name);
+            File temporary = new File(directory, name + ".tmp");
+            try (InputStream input = assets.open("cri-game-audio/" + name);
+                 FileOutputStream output = new FileOutputStream(temporary)) {
+                byte[] buffer = new byte[32 * 1024];
+                int count;
+                while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+                output.getFD().sync();
+            }
+            if (temporary.length() < 32) {
+                temporary.delete();
+                throw new IllegalStateException("RPG CRI audio asset is unexpectedly small: " + name);
+            }
+            if (filesEqual(temporary, target)) {
+                temporary.delete();
+                continue;
+            }
+            if (target.exists() && !target.delete()) {
+                temporary.delete();
+                throw new IllegalStateException("Could not replace the previous RPG CRI audio asset: " + name);
+            }
+            if (!temporary.renameTo(target)) {
+                temporary.delete();
+                throw new IllegalStateException("Could not install RPG CRI audio asset: " + name);
+            }
+            File decoded = new File(pcmDirectory, name + ".wav");
+            if (decoded.exists() && !decoded.delete()) {
+                throw new IllegalStateException("Could not invalidate an outdated RPG decoded WAV: " + name);
+            }
+        }
+        Log.i(TAG, "Copied dedicated RPG CRI ADX assets: " + directory.listFiles().length);
     }
 
     private static boolean filesEqual(File first, File second) throws IOException {
@@ -1237,6 +1327,150 @@ public final class PocketCriAudioRuntime {
         }), 170L);
     }
 
+    /** Starts one of the owner-supplied RPG BGM tracks on its isolated native music player. */
+    public boolean gamePlayTrack(String trackId, boolean loop, long startTimeMs, int fadeMs, float volume) {
+        if (!initialize()) return false;
+        final String id = trackId == null ? "" : trackId.trim().toLowerCase(java.util.Locale.ROOT);
+        final String asset = GAME_BGM_ASSETS.get(id);
+        if (asset == null) {
+            publish("game-music", "error", "Unknown RPG BGM track: " + id);
+            return false;
+        }
+        final File file = new File(new File(activity.getFilesDir(), "cri-game-audio"), asset);
+        if (!file.isFile() || file.length() < 32) {
+            publish("game-music", "error", "RPG BGM asset is missing from the dedicated CRI bank: " + asset);
+            return false;
+        }
+        final AudioMetadata sourceMetadata;
+        try {
+            sourceMetadata = readAudioMetadata(file, FORMAT_ADX);
+        } catch (Exception error) {
+            publish("game-music", "error", "Invalid RPG ADX asset: " + safeMessage(error));
+            return false;
+        }
+        gameMusicDurationMs = sourceMetadata.durationMs;
+        long requestedStartMs = Math.max(0L, startTimeMs);
+        if (gameMusicDurationMs > 0L) requestedStartMs = Math.min(requestedStartMs, gameMusicDurationMs - 1L);
+        final long startAtMs = requestedStartMs;
+        gameMusicPositionBaseMs = startAtMs;
+        final long generation = generations[GAME_CHANNEL_MUSIC].incrementAndGet();
+        gameMusicPaused = false;
+        cancelChannelFade(GAME_CHANNEL_MUSIC);
+        publish("game-music", "preparing", "", generation);
+        prepareAdxForCri(file, GAME_CHANNEL_MUSIC, generation, new AudioPrepared() {
+            @Override public void onReady(File wav, AudioMetadata metadata) {
+                if (disposed || generation != generations[GAME_CHANNEL_MUSIC].get()) return;
+                float safeVolume = Math.max(0f, Math.min(1f, volume));
+                startFileAtVolume(
+                    GAME_CHANNEL_MUSIC, wav, FORMAT_WAVE, metadata, safeVolume,
+                    fadeMs > 0 ? 0f : 1f, loop, startAtMs, generation,
+                    fadeMs > 0 ? () -> fadeChannelTo(GAME_CHANNEL_MUSIC, 1f, fadeMs, null) : null
+                );
+            }
+            @Override public void onError(String message, Exception cause) {
+                if (disposed || generation != generations[GAME_CHANNEL_MUSIC].get()) return;
+                publish("game-music", "error", "RPG ADX decode failed: " + message, generation);
+            }
+        });
+        return true;
+    }
+
+    /** One-shot RPG SFX on one of five isolated channels, independent of Pocket vinyl and app FX. */
+    public boolean gamePlayEffect(String effectId, float volume) {
+        if (!initialize()) return false;
+        final String key = effectId == null ? "" : effectId.trim().toLowerCase(java.util.Locale.ROOT);
+        if (!key.matches("[a-z0-9][a-z0-9_-]{0,63}")) return false;
+        final int channel;
+        if (key.startsWith("footstep-") || key.startsWith("footstep_")) channel = GAME_CHANNEL_FOOTSTEPS;
+        else if ("sound_pressure".equals(key) || "thud".equals(key) || "coin".equals(key)) channel = GAME_CHANNEL_COMBAT;
+        else if ("guanghuang_show_start_up".equals(key)) channel = GAME_CHANNEL_WORLD;
+        else if (key.startsWith("ambience-") || key.startsWith("ambient_")) channel = GAME_CHANNEL_AMBIENCE;
+        else channel = GAME_CHANNEL_UI;
+
+        final File file = new File(new File(activity.getFilesDir(), "cri-game-audio"), key + ".adx");
+        if (!file.isFile() || file.length() < 32) {
+            publish(CHANNEL_NAMES[channel], "error", "RPG CRI effect asset is missing: " + key + ".adx");
+            return false;
+        }
+        final long generation = generations[channel].incrementAndGet();
+        cancelChannelFade(channel);
+        publish(CHANNEL_NAMES[channel], "preparing", "", generation);
+        prepareAdxForCri(file, channel, generation, new AudioPrepared() {
+            @Override public void onReady(File wav, AudioMetadata metadata) {
+                if (disposed || generation != generations[channel].get()) return;
+                startFileAtVolume(channel, wav, FORMAT_WAVE, metadata,
+                    Math.max(0f, Math.min(1f, volume)), 1f, false, 0L, generation, null);
+            }
+            @Override public void onError(String message, Exception cause) {
+                if (disposed || generation != generations[channel].get()) return;
+                publish(CHANNEL_NAMES[channel], "error", "RPG SFX ADX decode failed: " + message, generation);
+            }
+        });
+        return true;
+    }
+
+    public boolean gamePauseMusic(boolean paused) {
+        if (!initialized || disposed) return false;
+        gameMusicPaused = paused;
+        commands.execute(() -> {
+            if (disposed) return;
+            nativePause(GAME_CHANNEL_MUSIC, paused);
+            publish("game-music", paused ? "paused" : "playing", "");
+        });
+        return true;
+    }
+
+    public boolean gameSetMusicVolume(float value, int durationMs) {
+        if (!initialized || disposed) return false;
+        final float safe = Math.max(0f, Math.min(1f, value));
+        gameMusicVolume = Math.round(safe * 100f);
+        if (durationMs > 0) fadeChannelTo(GAME_CHANNEL_MUSIC, safe, durationMs, null);
+        else setChannelVolume(GAME_CHANNEL_MUSIC, safe);
+        return true;
+    }
+
+    public long gameMusicPositionMs() {
+        if (!initialized || disposed) return -1L;
+        long time = nativeGetTime(GAME_CHANNEL_MUSIC);
+        if (time < 0L) return gameMusicPositionBaseMs;
+        return Math.max(0L, time);
+    }
+
+    public boolean gameStopMusic(int fadeMs) {
+        if (!initialized || disposed) return false;
+        final long generation = generations[GAME_CHANNEL_MUSIC].incrementAndGet();
+        cancelChannelFade(GAME_CHANNEL_MUSIC);
+        Runnable stop = () -> commands.execute(() -> {
+            if (disposed || generation != generations[GAME_CHANNEL_MUSIC].get()) return;
+            nativeStop(GAME_CHANNEL_MUSIC);
+            gameMusicPaused = false;
+            lastStatuses[GAME_CHANNEL_MUSIC] = 0;
+            publish("game-music", "idle", "", generation);
+        });
+        if (fadeMs > 0) fadeChannelTo(GAME_CHANNEL_MUSIC, 0f, fadeMs, stop);
+        else stop.run();
+        return true;
+    }
+
+    public boolean gameEnter() {
+        return initialize();
+    }
+
+    public void gameExit() {
+        if (!initialized || disposed) return;
+        for (int channel : GAME_CHANNELS) {
+            final long generation = generations[channel].incrementAndGet();
+            cancelChannelFade(channel);
+            commands.execute(() -> {
+                if (disposed || generation != generations[channel].get()) return;
+                nativeStop(channel);
+                lastStatuses[channel] = 0;
+                if (channel == GAME_CHANNEL_MUSIC) gameMusicPaused = false;
+                publish(CHANNEL_NAMES[channel], "idle", "", generation);
+            });
+        }
+    }
+
     public void setMasterVolume(int value) {
         masterVolume = clampPercent(value);
         for (int channel : CHANNELS) setChannelVolume(channel, effectiveChannelVolume(channel));
@@ -1355,6 +1589,7 @@ public final class PocketCriAudioRuntime {
 
     private String stateForStatus(int channel, int status) {
         if (channel == CHANNEL_MUSIC && (musicPaused || pauseRequested)) return "paused";
+        if (channel == GAME_CHANNEL_MUSIC && gameMusicPaused) return "paused";
         switch (status) {
             case 1: return "preparing";
             case 2: return "playing";
@@ -1443,7 +1678,8 @@ public final class PocketCriAudioRuntime {
         }
         WebView target = webView;
         if (target == null || !target.isAttachedToWindow()) return;
-        final String js = "window.PocketNativeCallbacks?.audioState?.(" +
+        final String callback = channel != null && channel.startsWith("game-") ? "gameAudioState" : "audioState";
+        final String js = "window.PocketNativeCallbacks?." + callback + "?.(" +
             JSONObject.quote(channel) + "," + JSONObject.quote(state) + "," +
             JSONObject.quote(error == null ? "" : error) + "," + generation + ");";
         target.post(() -> {
@@ -1462,8 +1698,10 @@ public final class PocketCriAudioRuntime {
             case BUS_AMBIENCE: busVolume = ambienceVolume; break;
             case BUS_MECHANICAL:
             case BUS_UI:
-            case BUS_SFX:
-            default: busVolume = effectsVolume; break;
+            case BUS_SFX: busVolume = effectsVolume; break;
+            case BUS_GAME_MUSIC: busVolume = gameMusicVolume; break;
+            case BUS_GAME_SFX: busVolume = gameEffectsVolume; break;
+            default: busVolume = 0; break;
         }
         return volume(masterVolume) * volume(busVolume);
     }
