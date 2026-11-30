@@ -1452,9 +1452,11 @@ public final class PocketCriAudioRuntime {
 
     public long gameMusicPositionMs() {
         if (!initialized || disposed) return -1L;
-        long time = nativeGetTime(GAME_CHANNEL_MUSIC);
-        if (time < 0L) return gameMusicPositionBaseMs;
-        return Math.max(0L, time);
+        long elapsed = nativeGetTime(GAME_CHANNEL_MUSIC);
+        if (elapsed < 0L) return gameMusicPositionBaseMs;
+        long position = Math.max(0L, gameMusicPositionBaseMs + elapsed);
+        if (gameMusicDurationMs > 0L) position %= gameMusicDurationMs;
+        return position;
     }
 
     public boolean gameStopMusic(int fadeMs) {
