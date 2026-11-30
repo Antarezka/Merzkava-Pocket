@@ -151,6 +151,10 @@ public final class PocketNativeBridge {
         return criAudio.gameSetMusicVolume(volume, durationMs);
     }
 
+    @JavascriptInterface public boolean criGameDuck(float multiplier, int durationMs) {
+        return criAudio.gameSetMusicDuck(multiplier, durationMs);
+    }
+
     @JavascriptInterface public void criGameExit() {
         criAudio.gameExit();
     }
