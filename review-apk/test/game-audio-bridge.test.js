@@ -63,6 +63,10 @@ test("RPG audio never calls Pocket vinyl methods or browser audio playback", () 
   assert.match(gameAudioSource, /if \(hidden\) call\("criGamePause", true\)/);
   assert.match(gameAudioSource, /call\("criGameDuck", duck, 900\)/);
   assert.match(runtimeSource, /gameSetMusicDuck\(float value, int durationMs\)/);
+  assert.match(runtimeSource, /requestMusicFocus\(\);/);
+  assert.match(runtimeSource, /gamePausedByFocusLoss/);
+  assert.match(runtimeSource, /gameResumeAfterFocusLoss/);
+  assert.match(runtimeSource, /if \(!musicStreamActive && !ambienceStreamActive\) abandonMusicFocus\(\);/);
   assert.match(gameAudioSource, /RPG audio uses channels 6–17/);
   assert.match(runtimeSource, /CHANNEL_MUSIC\s*=\s*0/);
   assert.match(runtimeSource, /CHANNEL_DOOR_RATTLE\s*=\s*5/);
