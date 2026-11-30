@@ -1376,7 +1376,7 @@ public final class PocketCriAudioRuntime {
         return true;
     }
 
-    /** One-shot RPG SFX on one of five isolated channels, independent of Pocket vinyl and app FX. */
+    /** One-shot RPG SFX on dedicated role-based game channels, independent of Pocket vinyl and app FX. */
     public boolean gamePlayEffect(String effectId, float volume) {
         if (!initialize()) return false;
         final String key = effectId == null ? "" : effectId.trim().toLowerCase(java.util.Locale.ROOT);
