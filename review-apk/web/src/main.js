@@ -46,6 +46,7 @@ window.addEventListener("merzkava:game-audio", event => {
     };
     rpgAudioActive = true;
     audioDirector.stop();
+    audioDirector.updateNativeState("music", "idle");
     return;
   }
 
