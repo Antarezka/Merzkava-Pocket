@@ -124,7 +124,7 @@ export function buildHud({ h, hud, eco, audio, api, getEngine }) {
     const T = w.tile, V = 21, pc = e.player.x / T, pr = e.player.y / T, sx = Math.max(0, Math.min(w.cols - V, pc - V / 2)), sy = Math.max(0, Math.min(w.rows - V, pr - V / 2));
     c.imageSmoothingEnabled = false; c.clearRect(0, 0, S, S); c.drawImage(mmBase.get(w), sx, sy, V, V, 0, 0, S, S); const k = S / V;
     for (const ex of w.exits || []) { if (!ex.to) continue; c.fillStyle = "rgba(255,244,207,.9)"; c.fillRect((ex.c0 - sx) * k, (ex.r0 - sy) * k, (ex.c1 - ex.c0 + 1) * k, (ex.r1 - ex.r0 + 1) * k); }
-    if (e.grind.on) for (const m of e.grind.mobs) { c.fillStyle = m.sp.tier === "boss" ? "#ff5a4a" : m.sp.tier === "sub" ? "#ffb04a" : "#e8584a"; c.beginPath(); c.arc((m.x / T - sx) * k, (m.y / T - sy) * k, m.sp.tier === "mob" ? 3 : 5, 0, 6.3); c.fill(); }
+    for (const m of e.grind.mobs) { c.fillStyle = m.sp.tier === "boss" ? "#ff5a4a" : m.sp.tier === "sub" ? "#ffb04a" : "#e8584a"; c.beginPath(); c.arc((m.x / T - sx) * k, (m.y / T - sy) * k, m.sp.tier === "mob" ? 3 : 5, 0, 6.3); c.fill(); }
     c.fillStyle = "#fff"; c.strokeStyle = "#1d1722"; c.lineWidth = 2; c.beginPath(); c.arc((pc - sx) * k, (pr - sy) * k, 5, 0, 6.3); c.fill(); c.stroke();
   }
   api.logLine = (t, kind) => { log.push({ t, kind }); if (log.length > 40) log.shift(); const d = mk("p", "hd-ll " + (kind || ""), t); logEl.append(d); while (logEl.children.length > 4) logEl.firstChild.remove(); setTimeout(() => d.classList.add("old"), 5000); setTimeout(() => d.remove(), 9000); if (tab === "log" && open) renderBody(); };

@@ -375,6 +375,7 @@ export class GameEngine {
     p.x = pos.x; p.y = pos.y; p.path = []; p.moving = false; p.dir = side === "n" ? "S" : side === "s" ? "N" : side === "e" ? "W" : side === "w" ? "E" : p.dir;
     const z = this.zoom, vw = this.vw / z, vh = this.vh / z; this.cam.x = Math.max(0, Math.min(world.width - vw, p.x - vw / 2)); this.cam.y = Math.max(0, Math.min(world.height - vh, p.y - 40 - vh / 2));
     const f = this.eco.state.flags; f.area = areaId; this.eco.state.position = { x: Math.round(p.x), y: Math.round(p.y) }; this.eco.save?.();
+    this.grind.populate();   // monsters of the hero's hunting zone exist with Auto on or off (Build 434 P0-02); the player position is set above, so spawn spots keep their distance
     this._exitLock = 0.8;
   }
   _checkExits(dt) {

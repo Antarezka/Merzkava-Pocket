@@ -1,12 +1,12 @@
 // Auto-Grind: the hero hunts the chosen mob species on its own (seek -> fight -> loot -> next), rests when hurt and stops when it keeps losing.
 // Pure game logic + small canvas drawing; economy rules (items, wallet) go through GameEconomy, numbers live in data/mobs.js.
-import { ART, speciesById, rollLevel, mobHp, rewards, heroHit, mobHit, getHero, addExp, sizeOf, TIER_SIZE, TIER_RESPAWN, TIER_COUNT } from "./data/mobs.js";
+import { ART, ROSTER, speciesById, rollLevel, mobHp, rewards, heroHit, mobHit, getHero, addExp, sizeOf, TIER_SIZE, TIER_RESPAWN, TIER_COUNT } from "./data/mobs.js";
 import { statsOf, pointsOf, NODE_COST } from "./data/progression.js";
 import { offerExtraction, resolveExtraction, elementOf, gateOf, cult } from "./data/realms.js";
 import { SKILL, CLASS, skillRec, usable, ownsClass, rollBooks, addBooks, qiCost } from "./data/skills.js";
 import { buildRig, drawMob } from "./art/mobs.js";
 import { drawMonster, monsterSprite, topOf } from "./art/monsters.js";
-import { zoneById, AREA_NAMES } from "./data/areas.js";
+import { zoneById, AREA_NAMES, isHunting } from "./data/areas.js";
 import { KINDS, tickAuto, useSlot, autoRec } from "./auto.js";
 import { PRS, foeStrength, prsEnv, drawPressure, drawPressureGround } from "./pressure.js";
 import { makeTg, inTg, drawTg } from "./telegraph.js";
@@ -95,7 +95,7 @@ export class Grinder {
   get species() { return speciesById(this.hero.species); }
   onChange(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
   _emit() { for (const f of this.listeners) f(); }
-  setSpecies(id) { const h = this.hero; if (h.species === id) return; h.species = id; this.retreats = 0; if (this.on) { if (this.e.areaId !== this.species.z) { this.setOn(false); this.toggle(); } else { this.clearMobs(); this._fill(true); } } this._emit(); }
+  setSpecies(id) { const h = this.hero; if (h.species === id) return; h.species = id; this.retreats = 0; if (this.on) { if (this.e.areaId !== this.species.z) { this.setOn(false); this.toggle(); } else { this.clearMobs(); this._fill(true); } } else { this.clearMobs(); this.populate(); } this._emit(); }
   toggle() {
     if (this.e.meditating) { this.e.ui.toast?.("You are absorbing an Origin."); return; }
     if (this.on) return this.setOn(false, "manual"); const sp = this.species, e = this.e;
@@ -105,7 +105,7 @@ export class Grinder {
   setOn(on, why) {
     if (on === this.on) return; this.on = on; this.target = null; this.retreats = 0; this.e.cancelAction(); this.e.player.path = [];
     if (on) { this.session = { kills: 0, exp: 0, xc: 0 }; this.status = "seek"; this._fill(true); this.e.ui.toast?.(`Auto-grind on · ${this.species.name}`); }
-    else { this.status = "off"; this.clearMobs(); if (why === "manual") this.e.ui.toast?.("Auto-grind stopped."); }
+    else { this.status = "off"; for (const m of this.mobs) m.tg = null; if (why === "manual") this.e.ui.toast?.("Auto-grind stopped."); }   // Auto off no longer removes the monsters (Build 434 P0-02): they stay in the zone
     this._emit();
   }
   clearMobs() { for (const m of this.mobs) this.fx.push({ x: m.x, y: m.y - 20, t: 0, txt: "✦", col: "#fff4cf", puff: true }); this.mobs = []; this.dying = []; this.respawn = []; this.target = null; }
@@ -127,6 +127,14 @@ export class Grinder {
     const s = this._spot(); if (!s) return false; const lv = rollLevel(sp), hp = mobHp(lv, sp.tier);
     this.mobs.push({ sp, lv, hp, max: hp, x: s.x, y: s.y, hx: s.x, hy: s.y, ph: Math.random() * 6.3, t: Math.random() * 20, id: Math.random() * 10, lag: hp, mv: 0, swingAt: -9, hitAt: -9, flash: 0, dead: 0, wanderT: Math.random() * 3, vx: 0, vy: 0, face: Math.random() < 0.5 ? 1 : -1, born: 0, atkT: 0.8 }); return true;
   }
+  /** population does NOT depend on Auto (Build 434 P0-02) and belongs to the AREA the hero is in: a hunting zone holds TIER_COUNT.mob ordinary monsters of ITS OWN species (the hero's selected species first, then the zone's others, round-robin)
+   *  with Auto on or off; the village and other non-hunting areas stay empty; leaving the area clears them (engine._applyWorld), so a left area costs nothing */
+  populate() {
+    const e = this.e; if (!e.world || e.world.home || !isHunting(e.areaId)) return;
+    const pool = ROSTER.filter((sp) => sp.z === e.areaId && sp.tier === "mob"); if (!pool.length) return;
+    const sel = this.species, i0 = Math.max(0, pool.findIndex((sp) => sp.id === sel.id)); this.respawn = [];
+    for (let i = 0, n = 0; n < TIER_COUNT.mob && i < TIER_COUNT.mob * 3; i++) { if (this._spawn(pool[(i0 + i) % pool.length])) n++; }
+  }
   _fill(first) { const sp = this.species, n = this.mobs.filter((m) => m.sp.id === sp.id).length; for (let i = n; i < TIER_COUNT[sp.tier]; i++) { if (!this._spawn(sp)) break; } if (first) this.respawn = []; }
 
   // ---------------------------------------------------------------- per frame
@@ -138,23 +146,11 @@ export class Grinder {
     p.lunge = Math.max(0, (p.lunge || 0) - dt * 5); this.dashCd = Math.max(0, (this.dashCd || 0) - dt);
     if (this.dashTw) { const d = this.dashTw; d.t += dt; const k = Math.min(1, d.t / d.dur), q = 1 - (1 - k) * (1 - k); p.x = d.x0 + (d.x1 - d.x0) * q; p.y = d.y0 + (d.y1 - d.y0) * q; p.path = []; p.moving = false; if (k >= 1) this.dashTw = null; }
     this._prsTick(dt);
-    if (!this.on) { if (h.hp < st.maxHp) { h.hp = Math.min(st.maxHp, h.hp + st.maxHp * 0.012 * dt); } return; }
+    if (!this.on) { if (h.hp < st.maxHp) { h.hp = Math.min(st.maxHp, h.hp + st.maxHp * 0.012 * dt); } this._mobsTick(dt); return; }
     // Automation (AUTOMATION menu): quick slots drink / eat by themselves while hunting; optional "stop when the bag is full"
     this._at = (this._at || 0) + dt; if (this._at >= 0.4) { this._acd ||= {}; tickAuto(this.eco, this._acd, this._at, (k, r) => this._autoUsed(k, r)); this._at = 0; }
     if (autoRec(this.eco).stopFull && this.eco.bagUsed() >= this.eco.state.bag.slots) { this.setOn(false); this.e.ui.toast?.("Bag is full — Auto stopped."); return; }
-    // respawn queue
-    for (const r of this.respawn) r.t -= dt; const due = this.respawn.filter((r) => r.t <= 0); if (due.length) { this.respawn = this.respawn.filter((r) => r.t > 0); for (const r of due) this._spawn(r.sp); }
-    // mob idle wander
-    for (const m of this.mobs) {
-      if (m.prov > 0) m.prov -= dt; if (m.dd > 0) m.dd -= dt; if (m.tg && m !== this.target) m.tg = null;   // a wind-up only lives on the monster that is fighting you
-      if (m.fear > 0) { m.fear -= dt; const ax = m.x - p.x, ay = m.y - p.y, L = Math.hypot(ax, ay) || 1, T0 = this.e.world.tile, nx = m.x + ax / L * 56 * dt, ny = m.y + ay / L * 40 * dt; if (Math.hypot(nx - m.hx, ny - m.hy) < 320 && this.e.walkable(Math.floor(nx / T0), Math.floor(ny / T0))) { m.x = nx; m.y = ny; } m.face = ax > 0 ? 1 : -1; m.mv += (1 - m.mv) * Math.min(1, dt * 6); m.t += dt; m.born = Math.min(1, m.born + dt * 2.2); m.lag = Math.max(m.hp, m.lag - m.max * 0.7 * dt); m.flash = Math.max(0, m.flash - dt * 4); continue; }
-      m.t += dt; m.flash = Math.max(0, m.flash - dt * 4); m.born = Math.min(1, m.born + dt * 2.2); m.lag = Math.max(m.hp, m.lag - m.max * 0.7 * dt);
-      if (m === this.target && this.status === "fight") { m.mv += (0 - m.mv) * Math.min(1, dt * 8); continue; }
-      m.wanderT -= dt; if (m.wanderT <= 0) { m.wanderT = 1.5 + Math.random() * 2.5; const a = Math.random() * 6.3, d = Math.random() < 0.45 ? 0 : 14 + Math.random() * 20; m.vx = Math.cos(a) * d; m.vy = Math.sin(a) * d * 0.7; }
-      const nx = m.x + m.vx * dt, ny = m.y + m.vy * dt, T = this.e.world.tile; if (Math.hypot(nx - m.hx, ny - m.hy) < 110 && this.e.walkable(Math.floor(nx / T), Math.floor(ny / T))) { m.x = nx; m.y = ny; if (Math.abs(m.vx) > 2) m.face = m.vx > 0 ? 1 : -1; } else { m.vx = -m.vx; m.vy = -m.vy; }
-      m.mv += ((Math.hypot(m.vx, m.vy) > 2 ? 1 : 0) - m.mv) * Math.min(1, dt * 6);
-    }
-    this.dying = this.dying.filter((d) => this.e.time - d.t0 < 1.0);
+    this._mobsTick(dt);
     // resting
     if (this.status === "rest") {
       p.moving = false; p.path = []; h.hp = Math.min(st.maxHp, h.hp + st.maxHp * 0.05 * dt);
@@ -181,6 +177,25 @@ export class Grinder {
     else if (skillRec(this.eco).auto && !(this.recover > 0) && this._autoCast(m, st)) { if (m.hp <= 0 || !this.mobs.includes(m)) return; }
     if (this.atkT <= 0 && !this.chant && !(this.recover > 0)) { this.atkT = st.speed; const r = heroHit(st, m.sp.tier); this.tapHook?.(); if (this._hit(m, 1, r.dmg, r.crit)) return; }
     if (this._tgStep(m, dt, true)) return;   // wind-up -> the blow (red hit area, telegraph.js)
+  }
+  /** respawn queue + idle wandering + death clean-up: runs with Auto on AND off (the population is independent of Auto) */
+  _mobsTick(dt) {
+    const T = this.e.time, p = this.e.player, h = this.hero, st = this.st;
+    // respawn queue
+    for (const r of this.respawn) r.t -= dt; const due = this.respawn.filter((r) => r.t <= 0); if (due.length) { this.respawn = this.respawn.filter((r) => r.t > 0); for (const r of due) this._spawn(r.sp); }
+    // mob idle wander
+    const zm = this.e.zoom || 1, R = Math.max(700, 1.6 * Math.hypot(this.e.vw / zm, this.e.vh / zm) / 2), R2 = R * R;   // active radius around the hero (1.6x the half diagonal of the view)
+    for (const m of this.mobs) {
+      if ((m.x - p.x) * (m.x - p.x) + (m.y - p.y) * (m.y - p.y) > R2 && m !== this.target) continue;   // dormant: beyond the radius a monster is neither updated nor drawn; it wakes (unchanged) when the hero comes back
+      if (m.prov > 0) m.prov -= dt; if (m.dd > 0) m.dd -= dt; if (m.tg && m !== this.target) m.tg = null;   // a wind-up only lives on the monster that is fighting you
+      if (m.fear > 0) { m.fear -= dt; const ax = m.x - p.x, ay = m.y - p.y, L = Math.hypot(ax, ay) || 1, T0 = this.e.world.tile, nx = m.x + ax / L * 56 * dt, ny = m.y + ay / L * 40 * dt; if (Math.hypot(nx - m.hx, ny - m.hy) < 320 && this.e.walkable(Math.floor(nx / T0), Math.floor(ny / T0))) { m.x = nx; m.y = ny; } m.face = ax > 0 ? 1 : -1; m.mv += (1 - m.mv) * Math.min(1, dt * 6); m.t += dt; m.born = Math.min(1, m.born + dt * 2.2); m.lag = Math.max(m.hp, m.lag - m.max * 0.7 * dt); m.flash = Math.max(0, m.flash - dt * 4); continue; }
+      m.t += dt; m.flash = Math.max(0, m.flash - dt * 4); m.born = Math.min(1, m.born + dt * 2.2); m.lag = Math.max(m.hp, m.lag - m.max * 0.7 * dt);
+      if (m === this.target && this.status === "fight") { m.mv += (0 - m.mv) * Math.min(1, dt * 8); continue; }
+      m.wanderT -= dt; if (m.wanderT <= 0) { m.wanderT = 1.5 + Math.random() * 2.5; const a = Math.random() * 6.3, d = Math.random() < 0.45 ? 0 : 14 + Math.random() * 20; m.vx = Math.cos(a) * d; m.vy = Math.sin(a) * d * 0.7; }
+      const nx = m.x + m.vx * dt, ny = m.y + m.vy * dt, T = this.e.world.tile; if (Math.hypot(nx - m.hx, ny - m.hy) < 110 && this.e.walkable(Math.floor(nx / T), Math.floor(ny / T))) { m.x = nx; m.y = ny; if (Math.abs(m.vx) > 2) m.face = m.vx > 0 ? 1 : -1; } else { m.vx = -m.vx; m.vy = -m.vy; }
+      m.mv += ((Math.hypot(m.vx, m.vy) > 2 ? 1 : 0) - m.mv) * Math.min(1, dt * 6);
+    }
+    this.dying = this.dying.filter((d) => this.e.time - d.t0 < 1.0);
   }
   /** a monster's attack: wind-up (the red hit area appears where the blow will land) -> the blow lands only if the player is still inside it.  start = may a new wind-up begin (only while in reach).  true = the hero fainted */
   _tgStep(m, dt, start) {
@@ -377,7 +392,8 @@ export class Grinder {
       const st = { x: m.x, y: m.y, face: m.face, t: m.t, id: m.id, mv: m.mv, swing: atk >= 0 && atk <= 1 ? atk : -1, hit, flash: m.flash, born: m.born, dead: d ? clamp((T - d.t0) / 0.8, 0, 1) : 0, art: m.sp.art };
       if (spr) drawMonster(c, spr, { ...st, h: sz }); else drawMob(c, this._rig(m.sp), { ...st, sz });
     } });
-    for (const d of this.dying) out.push(one(d.m, d)); for (const m of this.mobs) out.push(one(m, null));
+    const z = e.zoom || 1, pd = 170, x0 = e.cam.x - pd, x1 = e.cam.x + e.vw / z + pd, y0 = e.cam.y - pd, y1 = e.cam.y + e.vh / z + pd + 120, vis = (m) => m.x >= x0 && m.x <= x1 && m.y >= y0 && m.y <= y1;   // view culling (radius activity)
+    for (const d of this.dying) if (vis(d.m)) out.push(one(d.m, d)); for (const m of this.mobs) if (vis(m)) out.push(one(m, null));
     return out;
   }
   /** per-monster HP bars, drawn above everything: small for ordinary mobs, wider gold-framed for sub bosses, large ornate for bosses */

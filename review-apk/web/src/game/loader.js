@@ -22,11 +22,15 @@ export async function loadGameAssets({ base = "./", looks = ["burgundy8"], onPro
   for (const l of looks) { await kit.load(l); tick("Waking the villagers"); }
   const catalog = await catalogP, world = buildHomeWorld(sprites), cache = new Map([["home", world]]);
   // area provider: worlds are built on first visit (behind the fade) and kept for the session; monster portraits load with their zone
+  // bounded area cache (V20-PERF-02 / V20-RT area lifecycle): the home world is permanent, plus the area being entered and the one visited just before it (so ping-pong stays instant); older
+  // areas are released (each holds ~15-18 MB of baked canvases) and rebuilt behind the fade when visited again
+  const recent = [], KEEP = 2;
   const areas = {
     async get(id) {
       if (!cache.has(id)) cache.set(id, id === "village" || id === "palace" ? buildZoneWorld(id, sprites, { biome: "outskirts", seed: id === "palace" ? 5 : 3 }) : buildZoneWorld(id, sprites));
       if (isHunting(id)) await loadMonsterArt(base, ROSTER.filter((sp) => sp.z === id));
       const w = cache.get(id); if (!w.npcs) { w.npcs = npcsOf(id); await Promise.all(w.npcs.map((n) => kit.load(n.model))); }
+      if (id !== "home") { const i = recent.indexOf(id); if (i >= 0) recent.splice(i, 1); recent.push(id); while (recent.length > KEEP) cache.delete(recent.shift()); }
       return cache.get(id);
     },
   };
