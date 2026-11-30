@@ -47,6 +47,9 @@ test("Pocket CRI bridge exposes twelve RPG channels in eighteen total player slo
   assert.match(runtimeSource, /GAME_CHANNEL_CINEMATIC\s*=\s*17/);
   assert.match(runtimeSource, /GAME_CHANNELS\s*=\s*\{/);
   assert.match(runtimeSource, /copyBundledGameAudio\(\)/);
+  assert.ok(runtimeSource.includes('new File(activity.getFilesDir(), "cri-audio-pcm")'));
+  assert.match(runtimeSource, /No dedicated RPG CRI ADX files are packaged/);
+  assert.match(runtimeSource, /gamePausedByFocusLoss = false;/);
   assert.match(runtimeSource, /prepareAdxForCri\(file, GAME_CHANNEL_MUSIC/);
   assert.match(runtimeSource, /prepareAdxForCri\(file, channel/);
   assert.match(runtimeSource, /GAME_CHANNEL_MUSIC,\s*wav,\s*FORMAT_WAVE/);
