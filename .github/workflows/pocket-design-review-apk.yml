@@ -223,10 +223,17 @@ jobs:
           grep -q 'CHANNEL_RECORD' review-apk/app/src/main/java/com/merzkava/pocket/review/PocketCriAudioRuntime.java
           grep -q 'CHANNEL_DOOR_CHIME' review-apk/app/src/main/java/com/merzkava/pocket/review/PocketCriAudioRuntime.java
           grep -q 'CHANNEL_DOOR_RATTLE' review-apk/app/src/main/java/com/merzkava/pocket/review/PocketCriAudioRuntime.java
+          grep -q 'GAME_CHANNEL_MUSIC = 6' review-apk/app/src/main/java/com/merzkava/pocket/review/PocketCriAudioRuntime.java
+          grep -q 'GAME_CHANNEL_AMBIENCE = 11' review-apk/app/src/main/java/com/merzkava/pocket/review/PocketCriAudioRuntime.java
+          grep -q 'GAME_CHANNELS' review-apk/app/src/main/java/com/merzkava/pocket/review/PocketCriAudioRuntime.java
+          grep -q 'criGamePlay' review-apk/app/src/main/java/com/merzkava/pocket/review/PocketNativeBridge.java
+          grep -q 'criGameSfx' review-apk/app/src/main/java/com/merzkava/pocket/review/PocketNativeBridge.java
+          grep -q 'GAME_BGM_ASSETS.put("day", "day.adx")' review-apk/app/src/main/java/com/merzkava/pocket/review/PocketCriAudioRuntime.java
+          grep -q 'copyBundledGameAudio()' review-apk/app/src/main/java/com/merzkava/pocket/review/PocketCriAudioRuntime.java
           grep -q 'pocket:audio-effect' review-apk/web/src/main.js
           grep -q 'door-chime' review-apk/web/src/daily-login.js
           grep -q 'door-rattle' review-apk/web/src/daily-login.js
-          grep -q 'kChannelCount = 6' review-apk/app/src/main/cpp/cri_audio_jni.cpp
+          grep -q 'kChannelCount = 12' review-apk/app/src/main/cpp/cri_audio_jni.cpp
           grep -q 'CRIATOMEX_INVALID_PLAYBACK_ID' review-apk/app/src/main/cpp/cri_audio_jni.cpp
           grep -q 'criAtomExPlayer_SetNumChannels' review-apk/app/src/main/cpp/cri_audio_jni.cpp
           grep -q 'criAtomExPlayer_SetSamplingRate' review-apk/app/src/main/cpp/cri_audio_jni.cpp
@@ -263,6 +270,31 @@ jobs:
           grep -q 'BUILT_IN.put("stylus-drop", "needle-drop.adx")' review-apk/app/src/main/java/com/merzkava/pocket/review/PocketCriAudioRuntime.java
           grep -q 'BUILT_IN.put("record-placement", "record-placement.adx")' review-apk/app/src/main/java/com/merzkava/pocket/review/PocketCriAudioRuntime.java
           echo "Verified: CRI owns BGM, simultaneous vinyl crackle, stylus and record SFX, door FX, import playback and Tween fades."
+          GAME_BANK="review-apk/app/src/main/assets/cri-game-audio"
+          EXPECTED_GAME_BGM=(menu.adx beatmap1.adx beatmap2.adx beatmap3.adx beatmap4.adx beatmap5.adx day.adx)
+          MISSING_GAME_BGM=()
+          for asset in "${EXPECTED_GAME_BGM[@]}"; do
+            if [[ ! -s "$GAME_BANK/$asset" ]]; then MISSING_GAME_BGM+=("$asset"); fi
+          done
+          if (( ${#MISSING_GAME_BGM[@]} > 0 )); then
+            echo "::warning::The RPG CRI channel/API wiring is present, but the seven owner-supplied game BGM ADX files are not all packaged: ${MISSING_GAME_BGM[*]}. They are not replaced with Pocket official themes."
+          else
+            python3 - "$GAME_BANK" <<'PY'
+          from pathlib import Path
+          import sys
+          bank = Path(sys.argv[1])
+          for name in ("menu.adx", "beatmap1.adx", "beatmap2.adx", "beatmap3.adx", "beatmap4.adx", "beatmap5.adx", "day.adx"):
+              data = (bank / name).read_bytes()
+              if len(data) < 32 or int.from_bytes(data[0:2], "big") != 0x8000 or data[4] != 3:
+                  raise SystemExit(f"{name}: invalid/truncated ADX or unsupported encoding")
+              if data[7] not in (1, 2):
+                  raise SystemExit(f"{name}: expected mono/stereo ADX")
+              rate = int.from_bytes(data[8:12], "big")
+              if not 8000 <= rate <= 192000:
+                  raise SystemExit(f"{name}: invalid sample rate {rate}")
+              print(f"{name}: {rate} Hz, {data[7]} channel(s), {len(data)} bytes")
+          PY
+          fi
       - name: Build Pocket web shell
         working-directory: review-apk
         run: npm run build
