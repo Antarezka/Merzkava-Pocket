@@ -30,42 +30,6 @@ const audioDirector = createPocketAudioDirector({
     if (vinylDesigns.getState().mode === "auto") vinylDesigns.rotateRandom("track-end");
   }
 });
-
-let rpgAudioActive = false;
-let pocketAudioBeforeRpg = null;
-window.addEventListener("merzkava:game-audio", event => {
-  const active = event.detail?.active === true;
-  if (active === rpgAudioActive) return;
-
-  if (active) {
-    const state = audioDirector.getState();
-    pocketAudioBeforeRpg = {
-      track: state.track,
-      positionMs: Math.max(0, Number(native?.criGetMusicPositionMs?.()) || 0),
-      wasPlaying: state.isPlaying || state.isStarting || state.motorRunning || state.needleDown,
-      wasPaused: state.isPaused
-    };
-    rpgAudioActive = true;
-    audioDirector.stop();
-    audioDirector.updateNativeState("music", "idle");
-    return;
-  }
-
-  rpgAudioActive = false;
-  const previous = pocketAudioBeforeRpg;
-  pocketAudioBeforeRpg = null;
-  if (!previous) return;
-
-  if (previous.wasPlaying && typeof native?.criPlayTrackFrom === "function") {
-    native.criPlayTrackFrom(previous.track, previous.positionMs);
-  } else if (previous.wasPlaying) {
-    audioDirector.startPlayback();
-  } else if (previous.wasPaused && typeof native?.criPlayTrackPausedFrom === "function") {
-    native.criPlayTrackPausedFrom(previous.track, previous.positionMs);
-  } else if (previous.wasPaused && typeof native?.criPlayTrackPaused === "function") {
-    native.criPlayTrackPaused(previous.track);
-  }
-});
 // Begin the sequential, low-priority boot cache pass before login/splash completes.
 // It does not start audio or alter the CRI renderer; startup playback queues behind it.
 try { native?.criPrewarmMusicLibrary?.(audioDirector.getState().track); } catch {}
@@ -144,10 +108,13 @@ window.PocketNativeCallbacks = {
     }
   },
   audioState(channel, state, error, generation) {
-    if (!rpgAudioActive) {
-      audioDirector.updateNativeState(channel, state, error, generation);
-      syncAudioUI();
-    }
+    audioDirector.updateNativeState(channel, state, error, generation);
+    syncAudioUI();
+  },
+  gameAudioState(channel, state, error, generation) {
+    window.dispatchEvent(new CustomEvent("pocket:game-audio-state", {
+      detail: { channel, state, error, generation }
+    }));
   },
   mediaControl(command, value) {
     audioDirector.handleMediaControl(command, value);
