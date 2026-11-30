@@ -229,6 +229,8 @@ jobs:
           grep -q 'GAME_CHANNELS' review-apk/app/src/main/java/com/merzkava/pocket/review/PocketCriAudioRuntime.java
           grep -q 'criGamePlay' review-apk/app/src/main/java/com/merzkava/pocket/review/PocketNativeBridge.java
           grep -q 'criGameSfx' review-apk/app/src/main/java/com/merzkava/pocket/review/PocketNativeBridge.java
+          grep -q 'criGameDuck' review-apk/app/src/main/java/com/merzkava/pocket/review/PocketNativeBridge.java
+          grep -q 'gameSetMusicDuck' review-apk/app/src/main/java/com/merzkava/pocket/review/PocketCriAudioRuntime.java
           grep -q 'GAME_BGM_ASSETS.put("day", "day.adx")' review-apk/app/src/main/java/com/merzkava/pocket/review/PocketCriAudioRuntime.java
           grep -q 'copyBundledGameAudio()' review-apk/app/src/main/java/com/merzkava/pocket/review/PocketCriAudioRuntime.java
           grep -q 'pocket:audio-effect' review-apk/web/src/main.js
