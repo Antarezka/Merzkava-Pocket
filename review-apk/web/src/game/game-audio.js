@@ -91,7 +91,7 @@ export function createMusic({ base, getOpts }) {
   let playing = false;
   let hidden = false;
 
-  const vol = () => Math.max(0, Math.min(1, (getOpts().music ?? 55) / 100)) * MAX * duck;
+  const vol = () => Math.max(floor, Math.min(1, (getOpts().music ?? 55) / 100)) * MAX * duck;
   const applyVolume = () => call("criSetVolume", "music", Math.round(vol() * 100));
   const handle = {
     get paused() { return !playing || hidden; },
