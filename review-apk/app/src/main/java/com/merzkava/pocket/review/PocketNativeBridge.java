@@ -160,22 +160,6 @@ public final class PocketNativeBridge {
         return criAudio.playTrack(trackId);
     }
 
-    @JavascriptInterface public boolean criPlayTrackFrom(String trackId, long startTimeMs) {
-        return criAudio.playTrackFrom(trackId, startTimeMs);
-    }
-
-    @JavascriptInterface public boolean criPlayTrackPaused(String trackId) {
-        return criAudio.playTrackPaused(trackId);
-    }
-
-    @JavascriptInterface public boolean criPlayTrackPausedFrom(String trackId, long startTimeMs) {
-        return criAudio.playTrackPausedFrom(trackId, startTimeMs);
-    }
-
-    @JavascriptInterface public long criGetMusicPositionMs() {
-        return criAudio.getMusicPositionMs();
-    }
-
     @JavascriptInterface public boolean criPrewarmMusicLibrary(String selectedTrackId) {
         return criAudio.prewarmMusicLibrary(selectedTrackId);
     }
