@@ -122,7 +122,7 @@ public final class PocketNativeBridge {
     }
 
     // Dedicated RPG audio API. It shares the CRI AtomEx engine but never
-    // borrows Pocket's music/vinyl/effect players (channels 0–5).
+    // borrows Pocket's music/vinyl/effect players (channels 0–5); game players are 6–17.
     @JavascriptInterface public boolean criGameEnter() {
         return criAudio.gameEnter();
     }
