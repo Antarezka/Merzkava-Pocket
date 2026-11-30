@@ -29,9 +29,9 @@
 | ID | Tanggal | Sistem | Baseline | Instruksi | Aturan sekarang | Bukti | Status |
 |---|---|---|---|---|---|---|---|
 | D-020 | 21/11 07:27 | Terminologi | V13: Spirit Realm/Ring/Pressure/Martial Soul/Spirit Beast/Dark Vienna/pita warna usia | V15 menggantikan: **Guanghuan, Origin, Origin Beast, Origin Devourer**, Origin Parts; hapus istilah lama & pita warna usia | Pakai istilah V15 saja. Residu: nama monster "Spirit …" (→ C-08) | V15 changelog, S, R `777611e` | CS · IU |
-| D-021 | 21/11 07:27 | BGM hari | v9: BGM per realm/zip | *The_Unfortunate_Sleeping_God.mp3* menggantikan BGM day in-game | Track `day` = lagu ini | S, A `65cf038d` | CS · PL (belum dipastikan ter-bundle; native CRI belum ada) |
+| D-021 | 21/11 07:27 | BGM hari | v9: BGM per realm/zip | *The_Unfortunate_Sleeping_God.mp3* menggantikan BGM day in-game | Track `day` = lagu ini | S, A `65cf038d` | CS · IU (key `day` dan jalur CRI game sudah tersambung di source; MP3 sumber dan hasil `day.adx` belum tersedia/ter-bundle, playback belum diuji) |
 | D-022 | 21/11 07:27 | Aset | — | Aset bangunan **harus dibuat** | Lihat D-070 | S | CC · PL |
-| D-023 | 20/11 13:56 | Audio | WebView audio | **CRIWARE ADX** via engine yang sama; game punya BGM/beatmap/SFX terpisah dari audio Pocket | Jalur `criGame*` (12 channel, lihat C-05) | S | CC · PL (native belum) |
+| D-023 | 20/11 13:56 | Audio | WebView audio | **CRIWARE ADX** via engine yang sama; game punya BGM/beatmap/SFX terpisah dari audio Pocket | Jalur `criGame*` dengan 12 channel khusus game (6–17), terpisah dari enam channel Pocket (0–5); lihat C-05 | S | CC · IU (Java/C++/WebView source wired; native compile, audio assets and device playback remain unverified) |
 | D-024 | 20/11 13:55 | Audio/ritme | — | v9 + zip BGM → BGM game + beatmap | `beats.json` 5 lagu; kunci chart "realm 1–9" (label lama) | S, A | IU · perlu rework (D-053) |
 
 ## C. UI/HUD, dialog, ikon (sesi 20–21 Nov, turunan ringkasan)
@@ -177,7 +177,7 @@
 | C-02 | ~~V15/V17 §19 pseudo-kode "destroy the Guanghuan" ↔ prosa "cangkang tidak hancur"~~ → **SELESAI oleh V19**: yang hancur = *candidate Guanghuan* yang sedang diserap; slot selesai utuh; Origin Heart hilang (D-092) | V19 §19–20; changelog v19 | Konsekuensi gagal absorpsi | Tidak ada keputusan tersisa; string/kode game diselaraskan (BL-097) |
 | C-03 | V15: urutan target "generated/randomized rather than a fixed chart"; posisi bubble acak ↔ owner: beatmap menyesuaikan lagu | V15 baris 542, 548; T 09:22 | Arsitektur ritme | **Q-06**: waktu note mengikuti lagu (beat/bass/melodi), **posisi** tetap acak berbenih, melodi panjang → jalur tahan; setuju? |
 | C-04 | "1 hari in-game" tanpa konversi nyata (V15 baris 506); jam sim saat ini **1 hari = 30 menit nyata** — keputusan **Claude**, bukan owner | V15; `clock.js` | Durasi absorpsi, tenggat V3 | **Q-04**: tetapkan 1 hari in-game = ? menit nyata |
-| C-05 | Audio game CRI butuh 12 channel; kontrak CI/native `kChannelCount = 6` | R (`cri_audio_jni.cpp`, guard workflow) | Mengubah kontrak CI | Disetujui di rencana (D-023); eksekusi menunggu |
+| C-05 | Audio game CRI butuh 12 channel khusus; sebelumnya kontrak CI/native hanya `kChannelCount = 6` | R (`cri_audio_jni.cpp`, guard workflow) | Alokasi native sekarang 18 player total: enam Pocket (0–5) + dua belas RPG (6–17); guard CI dan tes source diperbarui | Implementasi source tercatat IU; native compile/device playback belum diuji, dan bank ADX RPG masih menunggu aset sumber owner |
 | C-06 | Lisensi/provenans wallpaper & sheet: wallpaper lama bermasalah plagiat; wallpaper baru & sheet aset berasal dari owner, **lisensi tidak diverifikasi Claude** | T 14:23 | Hukum/rilis | Owner memastikan hak pakai aset yang ia kirim |
 | C-07 | Fungsi "wajik besar" di HUD referensi tak didefinisikan | S | Desain HUD | Ditunda sampai HUD dikerjakan |
 | C-08 | V15 menghapus "Spirit Beast", tapi nama monster dari sheet owner: Wooden Spirit, Spirit Boar, Fox Spirit, Spirit Serpent, `rig kind "spirit"` | repo/aset | Konsistensi istilah | **Q-08**: pertahankan nama kreasi owner atau ubah? |
