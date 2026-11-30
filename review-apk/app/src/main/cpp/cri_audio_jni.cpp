@@ -20,12 +20,12 @@
 
 namespace {
 constexpr const char* kTag = "PocketCriAudio";
-constexpr int kChannelCount = 6;
+constexpr int kChannelCount = 12;
 constexpr int kFormatAdx = 1;
 constexpr int kFormatWave = 2;
-// Pocket supports six simultaneous decoded-WAV channels. Bundled tracks are
-// capped at 48 kHz stereo; the single user-imported music stream can reach
-// 192 kHz stereo while five built-in voices remain active.
+// The shared CRI runtime reserves channels 0–5 for Pocket and 6–11 for the RPG.
+// Bundled tracks are capped at 48 kHz stereo; the single user-imported music
+// stream can reach 192 kHz stereo while eleven built-in voices remain active.
 constexpr CriSint32 kWaveMaxStreams = kChannelCount;
 constexpr CriSint32 kCustomWaveMaxBitrate = 192000 * 2 * 16;
 constexpr CriSint32 kBuiltInWaveMaxBitrate = 48000 * 2 * 16;
@@ -59,17 +59,10 @@ CriAtomExPlayerHn gPlayers[kChannelCount] = {};
 CriAtomExTweenHn gVolumeTweens[kChannelCount] = {};
 void* gPlayerWork[kChannelCount] = {};
 void* gTweenWork[kChannelCount] = {};
-bool gLoopEnabled[kChannelCount] = {false, false, false, false, false, false};
-CriAtomExPlaybackId gPlaybackIds[kChannelCount] = {
-    CRIATOMEX_INVALID_PLAYBACK_ID,
-    CRIATOMEX_INVALID_PLAYBACK_ID,
-    CRIATOMEX_INVALID_PLAYBACK_ID,
-    CRIATOMEX_INVALID_PLAYBACK_ID,
-    CRIATOMEX_INVALID_PLAYBACK_ID,
-    CRIATOMEX_INVALID_PLAYBACK_ID
-};
+bool gLoopEnabled[kChannelCount] = {};
+CriAtomExPlaybackId gPlaybackIds[kChannelCount] = {};
 std::atomic<CriUint32> gLoopCycleCounts[kChannelCount]{};
-int gLoopCallbackChannels[kChannelCount] = {0, 1, 2, 3, 4, 5};
+int gLoopCallbackChannels[kChannelCount] = {};
 // CRI keeps only the data pointer supplied to SetData; retain every loaded ADX
 // buffer until after AtomEx is finalized so a stopped/replaced voice cannot
 // observe freed memory.
@@ -191,6 +184,12 @@ Java_com_merzkava_pocket_review_PocketCriAudioRuntime_nativeInit(JNIEnv* env, jc
     std::memset(&voicePoolConfig, 0, sizeof(voicePoolConfig));
     std::memset(&wavePoolConfig, 0, sizeof(wavePoolConfig));
     criAtomEx_SetDefaultConfig_ANDROID(&config);
+    for (int index = 0; index < kChannelCount; ++index) {
+        gPlaybackIds[index] = CRIATOMEX_INVALID_PLAYBACK_ID;
+        gLoopEnabled[index] = false;
+        gLoopCycleCounts[index].store(0, std::memory_order_relaxed);
+        gLoopCallbackChannels[index] = index;
+    }
     // cri_le_atom_android.h: the Android default helper selects
     // CRIATOMEX_THREAD_MODEL_MULTI_WITH_SONICSYNC, not plain MULTI as earlier
     // Pocket notes assumed. Select plain MULTI explicitly (the model Pocket's
@@ -214,8 +213,8 @@ Java_com_merzkava_pocket_review_PocketCriAudioRuntime_nativeInit(JNIEnv* env, jc
     gInitialized = true;
 
     // Built-in ADX tracks are decoded to PCM16 WAV before playback. CRI streams
-    // those WAV files, plus the user's imported WAV, through the same six-voice
-    // Wave pool. D-BAS is sized for five built-in voices plus one 192 kHz import.
+    // those WAV files, plus the user's imported WAV, through twelve isolated
+    // Wave players. D-BAS retains capacity for eleven built-in voices plus one import.
     criAtomDbas_SetDefaultConfig(&dbasConfig);
     dbasConfig.max_streams = kWaveMaxStreams;
     dbasConfig.max_bps = kWaveMaxBitrate;
@@ -233,7 +232,7 @@ Java_com_merzkava_pocket_review_PocketCriAudioRuntime_nativeInit(JNIEnv* env, jc
     }
     gDbasId = criAtomDbas_Create(&dbasConfig, gDbasWork, dbasWorkSize);
     if (gDbasId == CRIATOMDBAS_ILLEGAL_ID) {
-        __android_log_print(ANDROID_LOG_ERROR, kTag, "Could not create CRI D-BAS for six streaming channels");
+        __android_log_print(ANDROID_LOG_ERROR, kTag, "Could not create CRI D-BAS for twelve streaming channels");
         goto fail;
     }
 
@@ -263,8 +262,8 @@ Java_com_merzkava_pocket_review_PocketCriAudioRuntime_nativeInit(JNIEnv* env, jc
 
     // Bundled ADX is decoded to PCM16 WAV first. Both built-in tracks and
     // user-imported WAV files use CRI's Wave streaming pool and D-BAS.
-    // Six voices let BGM, vinyl ambience and effects overlap without a second
-    // decoder, mixer or playback engine.
+    // Twelve voices let Pocket BGM/vinyl/effects and the RPG's dedicated music,
+    // combat, world, footstep and ambience channels overlap in one CRI mixer.
     criAtomExVoicePool_SetDefaultConfigForWaveVoicePool(&wavePoolConfig);
     wavePoolConfig.num_voices = kChannelCount;
     wavePoolConfig.player_config.streaming_flag = CRI_TRUE;
@@ -285,7 +284,7 @@ Java_com_merzkava_pocket_review_PocketCriAudioRuntime_nativeInit(JNIEnv* env, jc
     gWaveVoicePool = criAtomExVoicePool_AllocateWaveVoicePool(&wavePoolConfig, gWaveVoicePoolWork, wavePoolWorkSize);
     if (gWaveVoicePool == nullptr) {
         __android_log_print(ANDROID_LOG_ERROR, kTag,
-            "CRI could not allocate the six-voice decoded-WAV streaming voice pool");
+            "CRI could not allocate the twelve-voice decoded-WAV streaming voice pool");
         goto fail;
     }
 
@@ -377,7 +376,7 @@ Java_com_merzkava_pocket_review_PocketCriAudioRuntime_nativeInit(JNIEnv* env, jc
     });
 
     __android_log_print(ANDROID_LOG_INFO, kTag,
-        "CRI initialized: six CRI Wave streaming voices for decoded ADX PCM and imported WAV, D-BAS streams=%d total max_bps=%d; CRI MULTI server owns audio processing",
+        "CRI initialized: twelve isolated CRI Wave players for decoded ADX PCM and imported WAV, D-BAS streams=%d total max_bps=%d; CRI MULTI server owns audio processing",
         kWaveMaxStreams, kWaveMaxBitrate);
     return JNI_TRUE;
 
