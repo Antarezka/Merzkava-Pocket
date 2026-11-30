@@ -1,42 +1,44 @@
-# Dedicated RPG CRI ADX bank
+# Dedicated RPG audio bank — temporary build test
 
-This directory is reserved for **RPG-only** ADX assets. The Pocket vinyl/library bank
-remains separate under `assets/cri-audio/`; do not copy Pocket official themes into
-this directory or map them as RPG tracks.
+This folder currently contains **temporary test copies only**. The owner has
+provided the final/actual BGM and SFX separately to Claude. Do not treat any
+audio file uploaded here as the final approved source, and do not replace the
+separately supplied production assets with these test copies.
 
-## Required BGM filenames
+The Android build stages only `*.adx`, `*.mp3`, and `*.wav` from this folder into
+`dist/cri-game-audio` before asset packaging. The README itself is not bundled.
+The runtime copies those files into its private RPG audio directory.
 
-| Game track key | Required ADX asset | Intended use |
+## Temporary BGM mapping
+
+| Game track key | Test-only file | Intended test path |
 |---|---|---|
-| `menu` | `menu.adx` | RPG Main Menu |
-| `beatmap1` | `beatmap1.adx` | Rhythm event track 1 |
-| `beatmap2` | `beatmap2.adx` | Rhythm event track 2 |
-| `beatmap3` | `beatmap3.adx` | Rhythm event track 3 |
-| `beatmap4` | `beatmap4.adx` | Rhythm event track 4 |
-| `beatmap5` | `beatmap5.adx` | Rhythm event track 5 |
-| `day` | `day.adx` | Day / in-game exploration BGM |
+| `menu` | `(Beiming Familia) Bgm-day cycle 3.mp3` | Main Menu preview |
+| `day` | `The Unfortunate Sleeping God.mp3` | In-game exploration preview |
+| `beatmap1–5` | Not supplied in this test upload | Remain unavailable until test or final beatmap assets are supplied |
 
-The approved day track is the owner-supplied **The_Unfortunate_Sleeping_God.mp3**
-from decision D-021, which replaces the earlier day BGM. Convert that source to
-CRI-compatible ADX and name the resulting file `day.adx` before packaging.
+These mappings exist only to let the owner hear the uploaded samples in a test
+build. They are not a final track assignment or an approval of the samples for
+the production game.
 
-## RPG cue assets
+## Temporary SFX mapping
 
-The native RPG SFX adapter looks for one-shot files named after their cue IDs,
-for example `tap.adx`, `ok.adx`, `no.adx`, `tick.adx`, `thud.adx`,
-`coin.adx`, `sound_pressure.adx`, and `guanghuang_show_start_up.adx`.
-Footsteps use IDs beginning with `footstep-` or `footstep_`.
+| Cue ID | Test-only file | Dedicated game channel |
+|---|---|---|
+| `sound_pressure` | `sound pressure.wav` | Combat |
+| `guanghuang_show_start_up` | `guanghuang show_start up.wav` | World |
 
-## Source and packaging status (30 Nov 2026)
+Other cue IDs continue to expect `<cue-id>.adx` until their own files are supplied
+and mapped. Footstep surface/terrain selection is still a separate task.
 
-The V20 inventory records a seven-track BGM ZIP, the day MP3, and the two WAV
-cues as owner-supplied assets. Those source archives/audio files are not present
-in this branch's working tree at the time this bank contract was added, and no
-conversion is claimed here. Add only the actual owner-supplied/approved converted
-assets. The runtime warns when the bank is absent and reports a missing asset for
-a requested track or cue; it does not substitute Pocket vinyl music.
+## Decode and isolation
 
-The shared CRI native player allocation is 18 total channels: Pocket uses 0–5;
-RPG has twelve dedicated player channels 6–17 (music, UI, combat, world,
-footsteps, ambience, skill, weapon, creature, voice, environment, cinematic).
-The two audio domains do not share a CRI player slot.
+- ADX uses the existing CRI ADX-to-PCM preparation path.
+- MP3 and WAV test inputs are decoded to PCM16 WAV using Android MediaCodec, then
+  played by CRI through dedicated RPG player channels 6–17.
+- Pocket vinyl/music/effect players remain isolated on channels 0–5.
+- RPG test files never fall back to Pocket's music or effect library.
+
+No native compile, playback, loop/fade, audio-focus, or device test is claimed
+by this source change. The temporary files are included to support the owner's
+next local build review only.
