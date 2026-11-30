@@ -27,7 +27,7 @@ Urutan: M0 → M1 → M2 → M3 → (M4 ∥ M5) → M6 → M7 → M8. Ketergantu
 | #15 9 karakter baru · #22 `ronin_mask` | `NEEDS STATUS VERIFICATION` | BL-045 |
 | #16 auto-grind + daftar mob · #19 idle · #20 bar HP | Auto/grind ada (`combat.js`, `auto.js`), tak diuji perangkat | BL-015, BL-042 |
 | #27 integrasi v6→v9, #31 V15 | V15 istilah selesai (IU) | — |
-| #28 basis #429 | `rpg/base-cleanup` ada; merge ke `claude-today2` belum | BL-092 |
+| #28 basis #429 | `rpg/base-cleanup` kini bernama `rpg/wip-v15` (dipush 30/11, D-126); tidak ada merge ke `claude-today2` | BL-092 |
 | #29 audio CRI · #30 katalog item mandiri · #32 storyline V3 · #33 sisa lama | Belum | BL-070…, BL-050, BL-060 |
 | #36 HUD kuning/hitam + ikon kanji | **WIP rusak** | BL-002, BL-010, BL-011 |
 Tugas #1–#5, #25–#26, #34, #35, #37 selesai (lihat daftar tugas).
@@ -73,7 +73,7 @@ Tugas #1–#5, #25–#26, #34, #35, #37 selesai (lihat daftar tugas).
 | BL-081 | Keputusan renderer setelah benchmark Tecno | P1 | BL-003 + owner | ADR-001 | PLT-003 | BLOCKED (butuh perangkat) | 0,2–1,5 |
 | BL-090 | Regresi + laporan uji jujur | P0 | per milestone | Framework | — | berjalan | — |
 | BL-097 | **Selaraskan game dengan V19**: gerbang EXP (PRD-SYS-008), kegagalan absorpsi (PRD-SYS-009), string istilah (Origin Persona / Origin Heart, satu per satu) | P0 | D-091/092 | V19 | SYS-008/009 | READY | 0,6 |
-| BL-092 | Merge `rpg/base-cleanup` → `claude-today2` (ADR-005) | P2 | istilah bersih, BL-004 | handoff | — | BACKLOG | 0,3 |
+| BL-092 | ~~Merge `rpg/base-cleanup` → `claude-today2` (ADR-005)~~ DIGANTIKAN 30/11 (D-126): kerja di `rpg/wip-v15`, tidak ada merge ke `claude-today2` | P2 | istilah bersih, BL-004 | handoff | — | BACKLOG | 0,3 |
 | BL-093 | Build APK | — | **izin eksplisit owner** | handoff | — | DEFERRED | — |
 
 ## 4. Rekomendasi tugas pertama & kriteria penerimaan
