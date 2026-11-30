@@ -1420,8 +1420,9 @@ public final class PocketCriAudioRuntime {
         }
         final AudioMetadata sourceMetadata;
         try {
-            sourceMetadata = isAdx ? readAudioMetadata(file, FORMAT_ADX)
-                : (isWave ? readAudioMetadata(file, FORMAT_WAVE) : null);
+            // WAV inputs are normalized by the MediaCodec preparation path below;
+            // only ADX needs source metadata before asynchronous preparation.
+            sourceMetadata = isAdx ? readAudioMetadata(file, FORMAT_ADX) : null;
         } catch (Exception error) {
             publish("game-music", "error", "Invalid RPG audio asset: " + safeMessage(error));
             return false;
