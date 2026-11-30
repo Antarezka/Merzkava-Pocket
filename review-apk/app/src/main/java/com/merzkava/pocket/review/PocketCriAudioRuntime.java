@@ -66,6 +66,12 @@ public final class PocketCriAudioRuntime {
     private static final int GAME_CHANNEL_WORLD = 9;
     private static final int GAME_CHANNEL_FOOTSTEPS = 10;
     private static final int GAME_CHANNEL_AMBIENCE = 11;
+    private static final int GAME_CHANNEL_SKILL = 12;
+    private static final int GAME_CHANNEL_WEAPON = 13;
+    private static final int GAME_CHANNEL_CREATURE = 14;
+    private static final int GAME_CHANNEL_VOICE = 15;
+    private static final int GAME_CHANNEL_ENVIRONMENT = 16;
+    private static final int GAME_CHANNEL_CINEMATIC = 17;
     private static final int FORMAT_ADX = 1;
     private static final int FORMAT_WAVE = 2;
     private static final int BOOT_STREAM_HEAD_BYTES = 512 * 1024;
@@ -92,15 +98,18 @@ public final class PocketCriAudioRuntime {
 
     private static final String[] CHANNEL_NAMES = {
         "music", "vinyl-crackle", "stylus", "record", "door-chime", "door-rattle",
-        "game-music", "game-ui", "game-combat", "game-world", "game-footsteps", "game-ambience"
+        "game-music", "game-ui", "game-combat", "game-world", "game-footsteps", "game-ambience",
+        "game-skill", "game-weapon", "game-creature", "game-voice", "game-environment", "game-cinematic"
     };
     private static final int[] CHANNELS = {
         CHANNEL_MUSIC, CHANNEL_VINYL_CRACKLE, CHANNEL_STYLUS, CHANNEL_RECORD, CHANNEL_DOOR_CHIME, CHANNEL_DOOR_RATTLE,
-        GAME_CHANNEL_MUSIC, GAME_CHANNEL_UI, GAME_CHANNEL_COMBAT, GAME_CHANNEL_WORLD, GAME_CHANNEL_FOOTSTEPS, GAME_CHANNEL_AMBIENCE
+        GAME_CHANNEL_MUSIC, GAME_CHANNEL_UI, GAME_CHANNEL_COMBAT, GAME_CHANNEL_WORLD, GAME_CHANNEL_FOOTSTEPS, GAME_CHANNEL_AMBIENCE,
+        GAME_CHANNEL_SKILL, GAME_CHANNEL_WEAPON, GAME_CHANNEL_CREATURE, GAME_CHANNEL_VOICE, GAME_CHANNEL_ENVIRONMENT, GAME_CHANNEL_CINEMATIC
     };
     private static final int[] GAME_CHANNELS = {
-        GAME_CHANNEL_MUSIC, GAME_CHANNEL_UI, GAME_CHANNEL_COMBAT,
-        GAME_CHANNEL_WORLD, GAME_CHANNEL_FOOTSTEPS, GAME_CHANNEL_AMBIENCE
+        GAME_CHANNEL_MUSIC, GAME_CHANNEL_UI, GAME_CHANNEL_COMBAT, GAME_CHANNEL_WORLD,
+        GAME_CHANNEL_FOOTSTEPS, GAME_CHANNEL_AMBIENCE, GAME_CHANNEL_SKILL, GAME_CHANNEL_WEAPON,
+        GAME_CHANNEL_CREATURE, GAME_CHANNEL_VOICE, GAME_CHANNEL_ENVIRONMENT, GAME_CHANNEL_CINEMATIC
     };
 
     private static final Map<String, String> GAME_BGM_ASSETS = new HashMap<>();
@@ -125,7 +134,8 @@ public final class PocketCriAudioRuntime {
     private static final int BUS_GAME_SFX = 6;
     private static final int[] CHANNEL_BUSES = {
         BUS_MUSIC, BUS_AMBIENCE, BUS_MECHANICAL, BUS_MECHANICAL, BUS_UI, BUS_SFX,
-        BUS_GAME_MUSIC, BUS_GAME_SFX, BUS_GAME_SFX, BUS_GAME_SFX, BUS_GAME_SFX, BUS_GAME_SFX
+        BUS_GAME_MUSIC, BUS_GAME_SFX, BUS_GAME_SFX, BUS_GAME_SFX, BUS_GAME_SFX, BUS_GAME_SFX,
+        BUS_GAME_SFX, BUS_GAME_SFX, BUS_GAME_SFX, BUS_GAME_SFX, BUS_GAME_SFX, BUS_GAME_SFX
     };
 
     static {
@@ -148,12 +158,15 @@ public final class PocketCriAudioRuntime {
     private final ExecutorService commands = Executors.newSingleThreadExecutor();
     private final ExecutorService pcmDecoder = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
-    private final AtomicLong[] generations = new AtomicLong[12];
-    private final AtomicLong[] fadeGenerations = new AtomicLong[12];
+    private final AtomicLong[] generations = new AtomicLong[18];
+    private final AtomicLong[] fadeGenerations = new AtomicLong[18];
     private final Object fadeLock = new Object();
-    private final Runnable[] fadeJobs = new Runnable[12];
+    private final Runnable[] fadeJobs = new Runnable[18];
     private final AtomicLong pauseTransition = new AtomicLong();
-    private final int[] lastStatuses = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
+    private final int[] lastStatuses = {
+        -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        -1, -1, -1, -1, -1, -1, -1, -1, -1
+    };
     private MediaSession mediaSession;
     private NotificationManager mediaNotificationManager;
     private volatile String currentTrackId = "";
@@ -1386,6 +1399,12 @@ public final class PocketCriAudioRuntime {
         else if ("sound_pressure".equals(key) || "thud".equals(key) || "coin".equals(key)) channel = GAME_CHANNEL_COMBAT;
         else if ("guanghuang_show_start_up".equals(key)) channel = GAME_CHANNEL_WORLD;
         else if (key.startsWith("ambience-") || key.startsWith("ambient_")) channel = GAME_CHANNEL_AMBIENCE;
+        else if (key.startsWith("skill-") || key.startsWith("skill_")) channel = GAME_CHANNEL_SKILL;
+        else if (key.startsWith("weapon-") || key.startsWith("weapon_")) channel = GAME_CHANNEL_WEAPON;
+        else if (key.startsWith("creature-") || key.startsWith("creature_")) channel = GAME_CHANNEL_CREATURE;
+        else if (key.startsWith("voice-") || key.startsWith("voice_")) channel = GAME_CHANNEL_VOICE;
+        else if (key.startsWith("environment-") || key.startsWith("environment_")) channel = GAME_CHANNEL_ENVIRONMENT;
+        else if (key.startsWith("cinematic-") || key.startsWith("cinematic_")) channel = GAME_CHANNEL_CINEMATIC;
         else channel = GAME_CHANNEL_UI;
 
         final File file = new File(new File(activity.getFilesDir(), "cri-game-audio"), key + ".adx");
