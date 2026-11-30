@@ -15,6 +15,7 @@ import android.media.AudioManager;
 import android.media.MediaMetadata;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
@@ -114,13 +115,21 @@ public final class PocketCriAudioRuntime {
 
     private static final Map<String, String> GAME_BGM_ASSETS = new HashMap<>();
     static {
-        GAME_BGM_ASSETS.put("menu", "menu.adx");
+        // TEMPORARY BUILD-TEST COPIES ONLY. Replace these when separate final assets arrive.
+        GAME_BGM_ASSETS.put("menu", "(Beiming Familia) Bgm-day cycle 3.mp3");
         GAME_BGM_ASSETS.put("beatmap1", "beatmap1.adx");
         GAME_BGM_ASSETS.put("beatmap2", "beatmap2.adx");
         GAME_BGM_ASSETS.put("beatmap3", "beatmap3.adx");
         GAME_BGM_ASSETS.put("beatmap4", "beatmap4.adx");
         GAME_BGM_ASSETS.put("beatmap5", "beatmap5.adx");
-        GAME_BGM_ASSETS.put("day", "day.adx");
+        GAME_BGM_ASSETS.put("day", "The Unfortunate Sleeping God.mp3");
+    }
+
+    private static final Map<String, String> GAME_SFX_ASSETS = new HashMap<>();
+    static {
+        // TEMPORARY BUILD-TEST COPIES ONLY. Keep final SFX mapping separate.
+        GAME_SFX_ASSETS.put("sound_pressure", "sound pressure.wav");
+        GAME_SFX_ASSETS.put("guanghuang_show_start_up", "guanghuang show_start up.wav");
     }
 
     // Logical buses mapped to dedicated CRI players. These are player-gain routes,
@@ -424,6 +433,65 @@ public final class PocketCriAudioRuntime {
     }
 
     /**
+     * Prepare RPG-owned ADX, WAV or MP3 audio as PCM16 WAV for the dedicated
+     * CRI game player. WAV/MP3 decoding uses Android MediaCodec, never Pocket's
+     * music/vinyl channels.
+     */
+    private void prepareGameAudioForCri(File source, int channel, long generation, AudioPrepared callback) {
+        try {
+            pcmDecoder.execute(() -> {
+                try {
+                    String lower = source.getName().toLowerCase(java.util.Locale.ROOT);
+                    final File playable;
+                    final AudioMetadata metadata;
+                    if (lower.endsWith(".adx")) {
+                        playable = ensureDecodedPcmCache(source);
+                        metadata = readAudioMetadata(playable, FORMAT_WAVE);
+                        AudioMetadata original = readAudioMetadata(source, FORMAT_ADX);
+                        if (metadata.channels != original.channels || metadata.sampleRate != original.sampleRate) {
+                            throw new IOException("The decoded RPG WAV does not match its source ADX metadata.");
+                        }
+                    } else if (lower.endsWith(".wav") || lower.endsWith(".mp3")) {
+                        File pcmDirectory = new File(activity.getFilesDir(), "cri-audio-pcm");
+                        if (!pcmDirectory.isDirectory() && !pcmDirectory.mkdirs()) {
+                            throw new IOException("Could not create the RPG decoded-audio cache.");
+                        }
+                        File decoded = new File(pcmDirectory, source.getName() + ".pcm.wav");
+                        boolean needsDecode = !decoded.isFile() || decoded.length() < 44L ||
+                            decoded.lastModified() < source.lastModified();
+                        if (!needsDecode) {
+                            try { readAudioMetadata(decoded, FORMAT_WAVE); }
+                            catch (Exception invalidCache) { needsDecode = true; }
+                        }
+                        if (needsDecode) {
+                            PocketAudioImporter.Result result = PocketAudioImporter.decodeToWav(
+                                activity, Uri.fromFile(source), decoded);
+                            if (!result.ok) throw new IOException(result.message);
+                        }
+                        playable = decoded;
+                        metadata = readAudioMetadata(playable, FORMAT_WAVE);
+                    } else {
+                        throw new IOException("RPG audio must be ADX, PCM-decodable WAV or MP3.");
+                    }
+                    mainHandler.post(() -> {
+                        if (disposed || generation != generations[channel].get()) return;
+                        callback.onReady(playable, metadata);
+                    });
+                } catch (Exception error) {
+                    mainHandler.post(() -> {
+                        if (disposed || generation != generations[channel].get()) return;
+                        Log.e(TAG, "Could not prepare RPG audio for CRI playback", error);
+                        callback.onError(safeMessage(error), error);
+                    });
+                }
+            });
+        } catch (Exception error) {
+            Log.e(TAG, "Could not schedule RPG audio preparation", error);
+            callback.onError(safeMessage(error), error);
+        }
+    }
+
+    /**
      * Warm the stylus one-shot while the record-placement cue is playing. The
      * PCM cache is shared with the normal CRI file path, so the later contact
      * sound can start without waiting for a cold ADX conversion.
@@ -648,22 +716,24 @@ public final class PocketCriAudioRuntime {
         AssetManager assets = activity.getAssets();
         String[] names = assets.list("cri-game-audio");
         if (names == null || names.length == 0) {
-            Log.w(TAG, "No dedicated RPG CRI ADX bank is packaged yet; RPG audio requests will report missing assets.");
+            Log.w(TAG, "No dedicated RPG audio assets are packaged; RPG audio requests will report missing assets.");
             return;
         }
         File directory = new File(activity.getFilesDir(), "cri-game-audio");
         if (!directory.isDirectory() && !directory.mkdirs()) {
-            throw new IllegalStateException("Could not create the private RPG CRI audio directory.");
+            throw new IllegalStateException("Could not create the private RPG audio directory.");
         }
         File pcmDirectory = new File(activity.getFilesDir(), "cri-audio-pcm");
         if (!pcmDirectory.isDirectory() && !pcmDirectory.mkdirs()) {
             throw new IllegalStateException("Could not create the private RPG decoded-audio cache.");
         }
-        int copiedAdxCount = 0;
+        int copiedAudioCount = 0;
         for (String name : names) {
-            if (!name.toLowerCase(java.util.Locale.ROOT).endsWith(".adx")) continue;
-            if (!name.matches("[A-Za-z0-9._-]+")) {
-                throw new IllegalStateException("Unsafe RPG CRI audio asset name.");
+            String lower = name.toLowerCase(java.util.Locale.ROOT);
+            boolean supported = lower.endsWith(".adx") || lower.endsWith(".wav") || lower.endsWith(".mp3");
+            if (!supported) continue;
+            if (!name.matches("[A-Za-z0-9._() -]{1,120}") || name.contains("/") || name.contains("\\")) {
+                throw new IllegalStateException("Unsafe RPG audio asset name.");
             }
             File target = new File(directory, name);
             File temporary = new File(directory, name + ".tmp");
@@ -676,34 +746,34 @@ public final class PocketCriAudioRuntime {
             }
             if (temporary.length() < 32) {
                 temporary.delete();
-                throw new IllegalStateException("RPG CRI audio asset is unexpectedly small: " + name);
+                throw new IllegalStateException("RPG audio asset is unexpectedly small: " + name);
             }
             if (filesEqual(temporary, target)) {
                 temporary.delete();
-                copiedAdxCount++;
+                copiedAudioCount++;
                 continue;
             }
             if (target.exists() && !target.delete()) {
                 temporary.delete();
-                throw new IllegalStateException("Could not replace the previous RPG CRI audio asset: " + name);
+                throw new IllegalStateException("Could not replace the previous RPG audio asset: " + name);
             }
             if (!temporary.renameTo(target)) {
                 temporary.delete();
-                throw new IllegalStateException("Could not install RPG CRI audio asset: " + name);
+                throw new IllegalStateException("Could not install RPG audio asset: " + name);
             }
-            copiedAdxCount++;
-            File decoded = new File(pcmDirectory, name + ".wav");
+            copiedAudioCount++;
+            String cacheSuffix = lower.endsWith(".adx") ? ".wav" : ".pcm.wav";
+            File decoded = new File(pcmDirectory, name + cacheSuffix);
             if (decoded.exists() && !decoded.delete()) {
                 throw new IllegalStateException("Could not invalidate an outdated RPG decoded WAV: " + name);
             }
         }
-        if (copiedAdxCount == 0) {
-            Log.w(TAG, "No dedicated RPG CRI ADX files are packaged; RPG music and cues will report missing assets.");
+        if (copiedAudioCount == 0) {
+            Log.w(TAG, "No supported RPG audio files are packaged; RPG music and cues will report missing assets.");
         } else {
-            Log.i(TAG, "Installed dedicated RPG CRI ADX assets: " + copiedAdxCount);
+            Log.i(TAG, "Installed dedicated RPG audio assets: " + copiedAudioCount);
         }
     }
-
     private static boolean filesEqual(File first, File second) throws IOException {
         if (first == null || second == null || !first.isFile() || !second.isFile() ||
             first.length() != second.length()) return false;
@@ -1326,6 +1396,7 @@ public final class PocketCriAudioRuntime {
     }
 
     /** Starts one of the owner-supplied RPG BGM tracks on its isolated native music player. */
+    /** Starts one of the dedicated RPG BGM tracks on its isolated native music player. */
     public boolean gamePlayTrack(String trackId, boolean loop, long startTimeMs, int fadeMs, float volume) {
         if (!initialize()) return false;
         final String id = trackId == null ? "" : trackId.trim().toLowerCase(java.util.Locale.ROOT);
@@ -1336,50 +1407,55 @@ public final class PocketCriAudioRuntime {
         }
         final File file = new File(new File(activity.getFilesDir(), "cri-game-audio"), asset);
         if (!file.isFile() || file.length() < 32) {
-            publish("game-music", "error", "RPG BGM asset is missing from the dedicated CRI bank: " + asset);
+            publish("game-music", "error", "RPG BGM asset is missing from the dedicated game-audio bank: " + asset);
+            return false;
+        }
+        final String lower = asset.toLowerCase(java.util.Locale.ROOT);
+        final boolean isAdx = lower.endsWith(".adx");
+        final boolean isWave = lower.endsWith(".wav");
+        final boolean isMp3 = lower.endsWith(".mp3");
+        if (!isAdx && !isWave && !isMp3) {
+            publish("game-music", "error", "Unsupported RPG BGM file type: " + asset);
             return false;
         }
         final AudioMetadata sourceMetadata;
         try {
-            sourceMetadata = readAudioMetadata(file, FORMAT_ADX);
+            sourceMetadata = isAdx ? readAudioMetadata(file, FORMAT_ADX)
+                : (isWave ? readAudioMetadata(file, FORMAT_WAVE) : null);
         } catch (Exception error) {
-            publish("game-music", "error", "Invalid RPG ADX asset: " + safeMessage(error));
+            publish("game-music", "error", "Invalid RPG audio asset: " + safeMessage(error));
             return false;
         }
-        gameMusicDurationMs = sourceMetadata.durationMs;
+        gameMusicDurationMs = sourceMetadata == null ? 0L : sourceMetadata.durationMs;
         gameMusicVolume = Math.round(Math.max(0f, Math.min(1f, volume)) * 100f);
         requestMusicFocus();
-        long requestedStartMs = Math.max(0L, startTimeMs);
-        if (gameMusicDurationMs > 0L) requestedStartMs = Math.min(requestedStartMs, gameMusicDurationMs - 1L);
-        final long startAtMs = requestedStartMs;
-        gameMusicPositionBaseMs = startAtMs;
+        gameMusicPositionBaseMs = Math.max(0L, startTimeMs);
         final long generation = generations[GAME_CHANNEL_MUSIC].incrementAndGet();
-        // Preserve an existing background/bubble pause across a track switch.
         cancelChannelFade(GAME_CHANNEL_MUSIC);
         publish("game-music", "preparing", "", generation);
-        prepareAdxForCri(file, GAME_CHANNEL_MUSIC, generation, new AudioPrepared() {
+        prepareGameAudioForCri(file, GAME_CHANNEL_MUSIC, generation, new AudioPrepared() {
             @Override public void onReady(File wav, AudioMetadata metadata) {
                 if (disposed || generation != generations[GAME_CHANNEL_MUSIC].get()) return;
+                gameMusicDurationMs = metadata.durationMs;
+                long requestedStartMs = Math.max(0L, startTimeMs);
+                if (gameMusicDurationMs > 0L) requestedStartMs = Math.min(requestedStartMs, gameMusicDurationMs - 1L);
+                gameMusicPositionBaseMs = requestedStartMs;
                 float safeVolume = effectiveChannelVolume(GAME_CHANNEL_MUSIC);
                 float initialDuck = Math.max(0f, Math.min(1f, gameMusicDuck));
                 Runnable onStarted = () -> {
                     if (fadeMs > 0) fadeChannelTo(GAME_CHANNEL_MUSIC, gameMusicDuck, fadeMs, null);
                     if (gameMusicPaused || gamePausedByFocusLoss) {
                         commands.execute(() -> {
-                            if (!disposed && generation == generations[GAME_CHANNEL_MUSIC].get()) {
-                                nativePause(GAME_CHANNEL_MUSIC, true);
-                            }
+                            if (!disposed && generation == generations[GAME_CHANNEL_MUSIC].get()) nativePause(GAME_CHANNEL_MUSIC, true);
                         });
                     }
                 };
-                startFileAtVolume(
-                    GAME_CHANNEL_MUSIC, wav, FORMAT_WAVE, metadata, safeVolume,
-                    fadeMs > 0 ? 0f : initialDuck, loop, startAtMs, generation, onStarted
-                );
+                startFileAtVolume(GAME_CHANNEL_MUSIC, wav, FORMAT_WAVE, metadata, safeVolume,
+                    fadeMs > 0 ? 0f : initialDuck, loop, requestedStartMs, generation, onStarted);
             }
             @Override public void onError(String message, Exception cause) {
                 if (disposed || generation != generations[GAME_CHANNEL_MUSIC].get()) return;
-                publish("game-music", "error", "RPG ADX decode failed: " + message, generation);
+                publish("game-music", "error", "RPG audio preparation failed: " + message, generation);
             }
         });
         return true;
@@ -1402,25 +1478,25 @@ public final class PocketCriAudioRuntime {
         else if (key.startsWith("environment-") || key.startsWith("environment_")) channel = GAME_CHANNEL_ENVIRONMENT;
         else if (key.startsWith("cinematic-") || key.startsWith("cinematic_")) channel = GAME_CHANNEL_CINEMATIC;
         else channel = GAME_CHANNEL_UI;
-
-        final File file = new File(new File(activity.getFilesDir(), "cri-game-audio"), key + ".adx");
+        // Future cue IDs default to <cue-id>.adx; uploaded test cues use exact temporary WAV names.
+        final String asset = GAME_SFX_ASSETS.containsKey(key) ? GAME_SFX_ASSETS.get(key) : key + ".adx";
+        final File file = new File(new File(activity.getFilesDir(), "cri-game-audio"), asset);
         gameEffectsVolume = Math.round(Math.max(0f, Math.min(1f, volume)) * 100f);
         if (!file.isFile() || file.length() < 32) {
-            publish(CHANNEL_NAMES[channel], "error", "RPG CRI effect asset is missing: " + key + ".adx");
+            publish(CHANNEL_NAMES[channel], "error", "RPG audio effect asset is missing: " + asset);
             return false;
         }
         final long generation = generations[channel].incrementAndGet();
         cancelChannelFade(channel);
         publish(CHANNEL_NAMES[channel], "preparing", "", generation);
-        prepareAdxForCri(file, channel, generation, new AudioPrepared() {
+        prepareGameAudioForCri(file, channel, generation, new AudioPrepared() {
             @Override public void onReady(File wav, AudioMetadata metadata) {
                 if (disposed || generation != generations[channel].get()) return;
-                startFileAtVolume(channel, wav, FORMAT_WAVE, metadata,
-                    effectiveChannelVolume(channel), 1f, false, 0L, generation, null);
+                startFileAtVolume(channel, wav, FORMAT_WAVE, metadata, effectiveChannelVolume(channel), 1f, false, 0L, generation, null);
             }
             @Override public void onError(String message, Exception cause) {
                 if (disposed || generation != generations[channel].get()) return;
-                publish(CHANNEL_NAMES[channel], "error", "RPG SFX ADX decode failed: " + message, generation);
+                publish(CHANNEL_NAMES[channel], "error", "RPG audio effect preparation failed: " + message, generation);
             }
         });
         return true;
