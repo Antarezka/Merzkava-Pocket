@@ -1,3 +1,5 @@
+import org.gradle.api.tasks.Copy
+
 plugins { id("com.android.application") }
 val pocketVersion = providers.gradleProperty("pocketVersion").orElse("v.0.01.007-local").get()
 val pocketVersionCode = providers.gradleProperty("pocketVersionCode").orElse("1005").get().toInt()
@@ -63,4 +65,16 @@ android {
 
 dependencies {
     implementation("androidx.work:work-runtime:2.10.1")
+}
+
+val stageRpgAudioAssets by tasks.registering(Copy::class) {
+    // Stage only audio files into the Vite output directory actually packaged by Android.
+    from("src/main/assets/cri-game-audio") {
+        include("*.adx", "*.mp3", "*.wav")
+    }
+    into(layout.projectDirectory.dir("../dist/cri-game-audio"))
+}
+
+tasks.named("preBuild").configure {
+    dependsOn(stageRpgAudioAssets)
 }
