@@ -3,72 +3,89 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const gameAudioSource = readFileSync(new URL("../web/src/game/game-audio.js", import.meta.url), "utf8");
-const mainSource = readFileSync(new URL("../web/src/main.js", import.meta.url), "utf8");
-const bridgeSource = readFileSync(new URL("../app/src/main/java/com/merzkava/pocket/review/PocketNativeBridge.java", import.meta.url), "utf8");
 const runtimeSource = readFileSync(new URL("../app/src/main/java/com/merzkava/pocket/review/PocketCriAudioRuntime.java", import.meta.url), "utf8");
-const buildWorkflowSource = readFileSync(new URL("../../.github/workflows/pocket-design-review-apk.yml", import.meta.url), "utf8");
+const bridgeSource = readFileSync(new URL("../app/src/main/java/com/merzkava/pocket/review/PocketNativeBridge.java", import.meta.url), "utf8");
+const nativeSource = readFileSync(new URL("../app/src/main/cpp/cri_audio_jni.cpp", import.meta.url), "utf8");
+const bankReadme = readFileSync(new URL("../app/src/main/assets/cri-game-audio/README.md", import.meta.url), "utf8");
+const workflowSource = readFileSync(new URL("../../.github/workflows/pocket-design-review-apk.yml", import.meta.url), "utf8");
 
-test("RPG BGM uses the seven packaged native CRI theme IDs", async () => {
-  const { GAME_BGM_TRACKS, gameAudioNative } = await import("../web/src/game/game-audio.js?track-map-test");
+test("RPG BGM keys map only to the dedicated RPG ADX filenames", async () => {
+  const { GAME_BGM_TRACKS, gameAudioNative } =
+    await import("../web/src/game/game-audio.js?track-map-test");
   assert.deepEqual(GAME_BGM_TRACKS, {
-    menu: "officialtheme1",
-    beatmap1: "officialtheme2",
-    beatmap2: "officialtheme3",
-    beatmap3: "officialtheme4",
-    beatmap4: "officialtheme5",
-    beatmap5: "officialtheme6",
-    day: "officialtheme7"
+    menu: "menu",
+    beatmap1: "beatmap1",
+    beatmap2: "beatmap2",
+    beatmap3: "beatmap3",
+    beatmap4: "beatmap4",
+    beatmap5: "beatmap5",
+    day: "day"
   });
-  assert.match(runtimeSource, /BUILT_IN\.put\("officialtheme1", "merzkava-official-theme-1\.adx"\)/);
-  assert.match(runtimeSource, /BUILT_IN\.put\("officialtheme7", "merzkava-official-theme-7\.adx"\)/);
-  assert.match(buildWorkflowSource, /copy_official_theme \"\$number\"/);
-  assert.match(buildWorkflowSource, /for number in 1 2 3 4 5 6 7/);
-  assert.equal(typeof gameAudioNative, "function");
-});
-
-test("RPG adapter calls the exact Pocket bridge API, not nonexistent criGame methods", () => {
-  for (const method of ["criPlayTrack", "criPlayTrackFrom", "criPlayTrackPaused", "criPlayTrackPausedFrom", "criGetMusicPositionMs",
-    "criPauseMusic", "criStopMusic", "criSetVolume", "criPlayEffect"]) {
-    assert.ok(bridgeSource.includes(method), `PocketNativeBridge must expose ${method}`);
+  for (const track of ["menu", "beatmap1", "beatmap2", "beatmap3", "beatmap4", "beatmap5", "day"]) {
+    assert.ok(runtimeSource.includes('GAME_BGM_ASSETS.put("' + track + '", "' + track + '.adx")'));
+    assert.ok(bankReadme.includes(track + ".adx"));
   }
-  assert.doesNotMatch(gameAudioSource, /criGame(?:Play|Sfx|TimeMs|Pause|Stop|Enter|Exit|Volume)/);
-  assert.match(gameAudioSource, /call\("criPlayTrack", trackId\)/);
-  assert.match(gameAudioSource, /call\("criGetMusicPositionMs"\)/);
-  assert.match(runtimeSource, /public boolean playTrackFrom\(String trackId, long startTimeMs\)/);
-  assert.match(runtimeSource, /public boolean playTrackPaused\(String trackId\)/);
-  assert.match(runtimeSource, /public long getMusicPositionMs\(\)/);
+  assert.equal(typeof gameAudioNative, "function");
+  assert.doesNotMatch(gameAudioSource, /officialtheme[1-7]|merzkava-official-theme/i);
+  assert.match(bankReadme, /The_Unfortunate_Sleeping_God\.mp3/);
 });
 
-test("RPG owns the shared CRI channel while active and Pocket vinyl is restored on exit", () => {
-  assert.match(mainSource, /window\.addEventListener\("merzkava:game-audio"/);
-  assert.match(mainSource, /audioDirector\.stop\(\);\s*audioDirector\.updateNativeState\("music", "idle"\)/);
-  assert.match(mainSource, /if \(!rpgAudioActive\)\s*\{\s*audioDirector\.updateNativeState/);
-  assert.match(mainSource, /if \(previous\.wasPlaying\)\s*\{\s*audioDirector\.startPlayback\(\)/);
-  assert.match(mainSource, /native\.criPlayTrackPaused\(previous\.track\)/);
-  assert.match(gameAudioSource, /call\("criSetVolume", "music", pocketMusicVolume\)/);
-  assert.match(gameAudioSource, /announce\(false\)/);
+test("Pocket CRI bridge exposes the RPG-only API and a twelve-channel player allocation", () => {
+  for (const method of [
+    "criGameEnter", "criGamePlay", "criGameSfx", "criGameTimeMs",
+    "criGamePause", "criGameStop", "criGameVolume", "criGameExit"
+  ]) {
+    assert.ok(bridgeSource.includes(method), "PocketNativeBridge must expose " + method);
+  }
+  assert.match(nativeSource, /kChannelCount\s*=\s*12/);
+  assert.match(runtimeSource, /GAME_CHANNEL_MUSIC\s*=\s*6/);
+  assert.match(runtimeSource, /GAME_CHANNEL_UI\s*=\s*7/);
+  assert.match(runtimeSource, /GAME_CHANNEL_COMBAT\s*=\s*8/);
+  assert.match(runtimeSource, /GAME_CHANNEL_WORLD\s*=\s*9/);
+  assert.match(runtimeSource, /GAME_CHANNEL_FOOTSTEPS\s*=\s*10/);
+  assert.match(runtimeSource, /GAME_CHANNEL_AMBIENCE\s*=\s*11/);
+  assert.match(runtimeSource, /GAME_CHANNELS\s*=\s*\{/);
+  assert.match(runtimeSource, /copyBundledGameAudio\(\)/);
+  assert.match(runtimeSource, /prepareAdxForCri\(file, GAME_CHANNEL_MUSIC/);
+  assert.match(runtimeSource, /prepareAdxForCri\(file, channel/);
+  assert.match(runtimeSource, /GAME_CHANNEL_MUSIC,\s*wav,\s*FORMAT_WAVE/);
+  assert.match(workflowSource, /kChannelCount = 12/);
 });
 
-test("Game audio adapter dispatches to CRI and tracks native playback time", async () => {
+test("RPG audio never calls Pocket vinyl methods or browser audio playback", () => {
+  assert.doesNotMatch(gameAudioSource, /criPlayTrack|criPlayEffect|criPauseMusic|criStopMusic|criSetVolume/);
+  assert.doesNotMatch(gameAudioSource, /criGamePlay.*officialtheme|officialtheme.*criGamePlay/i);
+  assert.doesNotMatch(gameAudioSource, /new\s+Audio\s*\(|AudioContext|webkitAudioContext|createElement\s*\(\s*["']audio/);
+  assert.match(gameAudioSource, /call\("criGamePlay"/);
+  assert.match(gameAudioSource, /call\("criGameSfx"/);
+  assert.match(gameAudioSource, /call\("criGameTimeMs"\)/);
+  assert.match(runtimeSource, /CHANNEL_MUSIC\s*=\s*0/);
+  assert.match(runtimeSource, /CHANNEL_DOOR_RATTLE\s*=\s*5/);
+  assert.match(runtimeSource, /GAME_CHANNEL_MUSIC\s*=\s*6/);
+});
+
+test("Game adapter sends music, SFX, pause and volume calls through the RPG bridge", async () => {
   const originalWindow = globalThis.window;
   const originalCustomEvent = globalThis.CustomEvent;
-  const originalLocalStorage = globalThis.localStorage;
+  const originalPerformance = globalThis.performance;
   const listeners = new Map();
   const calls = [];
   const native = {
-    criPlayTrack(id) { calls.push(["play", id]); return true; },
-    criPlayTrackFrom(id, startMs) { calls.push(["playFrom", id, startMs]); return true; },
-    criPlayTrackPaused(id) { calls.push(["playPaused", id]); return true; },
-    criGetMusicPositionMs() { return 12345; },
-    criPauseMusic(paused) { calls.push(["pause", paused]); return true; },
-    criStopMusic() { calls.push(["stop"]); return true; },
-    criSetVolume(channel, value) { calls.push(["volume", channel, value]); },
-    criPlayEffect(id) { calls.push(["effect", id]); return true; }
+    criGameEnter() { calls.push(["enter"]); return true; },
+    criGamePlay(id, loop, fromMs, fadeMs, volume) {
+      calls.push(["play", id, loop, fromMs, fadeMs, volume]); return true;
+    },
+    criGameSfx(id, volume) { calls.push(["sfx", id, volume]); return true; },
+    criGameTimeMs() { return 12345; },
+    criGamePause(paused) { calls.push(["pause", paused]); return true; },
+    criGameStop(fade) { calls.push(["stop", fade]); return true; },
+    criGameVolume(volume, fade) { calls.push(["volume", volume, fade]); return true; },
+    criGameExit() { calls.push(["exit"]); }
   };
+
   globalThis.CustomEvent = class CustomEvent {
     constructor(type, options = {}) { this.type = type; this.detail = options.detail; }
   };
-  globalThis.localStorage = { getItem() { return null; } };
   globalThis.window = {
     PocketNative: native,
     addEventListener(type, callback) {
@@ -84,44 +101,48 @@ test("Game audio adapter dispatches to CRI and tracks native playback time", asy
       return true;
     }
   };
+  globalThis.performance = { now: () => 1000 };
 
   try {
     const { createAudio, createMusic, gameAudioNative } =
       await import("../web/src/game/game-audio.js?adapter-runtime-test");
     assert.equal(gameAudioNative(), true);
 
+    const audio = createAudio(() => ({ sfx: 60 }));
+    assert.equal(audio.tap(), true);
+    assert.ok(calls.some(call => call[0] === "sfx" && call[1] === "tap" && call[2] === 0.6));
+    assert.equal(audio.pressure(), true);
+    assert.ok(calls.some(call => call[0] === "sfx" && call[1] === "sound_pressure"));
+
     const music = createMusic({ base: "/", getOpts: () => ({ music: 50 }) });
-    assert.ok(calls.some(call => call[0] === "volume" && call[1] === "music"));
+    assert.ok(calls.some(call => call[0] === "enter"));
     const menuHandle = music.play("menu");
     assert.ok(menuHandle);
-    assert.ok(calls.some(call => call[0] === "play" && call[1] === "officialtheme1"));
+    assert.ok(calls.some(call => call[0] === "play" && call[1] === "menu" && call[2] === true));
     assert.equal(menuHandle.currentTime, 12.345);
 
     music.play("day");
-    assert.ok(calls.some(call => call[0] === "play" && call[1] === "officialtheme7"));
-    music.play("beatmap3", { from: 4.5 });
-    assert.ok(calls.some(call => call[0] === "playFrom" && call[1] === "officialtheme4" && call[2] === 4500));
+    assert.ok(calls.some(call => call[0] === "play" && call[1] === "day"));
+    music.play("beatmap3", { from: 4.5, fade: 0.2 });
+    assert.ok(calls.some(call => call[0] === "play" && call[1] === "beatmap3" && call[3] === 4500 && call[4] === 200));
 
     window.dispatchEvent(new CustomEvent("pocket:render-mode", { detail: { mode: "bubble" } }));
     assert.ok(calls.some(call => call[0] === "pause" && call[1] === true));
     music.mood(0.65);
-    assert.ok(calls.some(call => call[0] === "volume" && call[1] === "music" && call[2] < 50));
+    assert.ok(calls.some(call => call[0] === "volume" && call[2] === 900));
 
-    const audio = createAudio(() => ({ sfx: 60 }));
-    audio.tap();
-    assert.ok(calls.some(call => call[0] === "effect" && call[1] === "tap"));
-    assert.ok(calls.some(call => call[0] === "volume" && call[1] === "effects" && call[2] === 60));
-    audio.destroy();
+    music.stop(0.25);
+    assert.ok(calls.some(call => call[0] === "stop" && call[1] === 250));
     music.destroy();
-    assert.ok(calls.some(call => call[0] === "stop"));
-    assert.ok(calls.some(call => call[0] === "volume" && call[1] === "music" && call[2] === 68));
+    assert.ok(calls.some(call => call[0] === "exit"));
     assert.equal(listeners.get("pocket:render-mode")?.size || 0, 0);
+    audio.destroy();
   } finally {
     if (originalWindow === undefined) delete globalThis.window;
     else globalThis.window = originalWindow;
     if (originalCustomEvent === undefined) delete globalThis.CustomEvent;
     else globalThis.CustomEvent = originalCustomEvent;
-    if (originalLocalStorage === undefined) delete globalThis.localStorage;
-    else globalThis.localStorage = originalLocalStorage;
+    if (originalPerformance === undefined) delete globalThis.performance;
+    else globalThis.performance = originalPerformance;
   }
 });
