@@ -1,7 +1,7 @@
 name: Merzkava Pocket Android APK
 on:
   push:
-    branches: [main, feat/daily-login-pixel-scene-frame11-mainline, fix/daily-login-japanese-shop-depth-2026-11-08, feat/claude-modular-appearance-expansion-2026-11-08, recovery/claude-full-updates-on-build-146-2026-11-09, feat/settings-vinyl-player-2026-11-09, fix/build196-vinyl-ambience-loader-2026-11-09, feat/role-based-profile-databased-toolbar-2026-11-09, fix/build239-manual-audio-floating-fox-splash, feat/pocket-audio-architecture-2026-11-11, fix/build362-audio-update-2026-11-11, fix/preserve-source-audio-rate-2026-11-11, fix/settings-updater-downloadmanager-build375-2026-11-11, fix/pocket-cri-native-renderer-2026-11-11, fix/build378-cri-default-renderer-2026-11-11, fix/build379-cri-distortion-2026-11-11, fix/audio-director-startup-sync-2026-11-12, fix/audio-ready-gate-build398-2026-11-12, fix/updater-public-download-filemanager-2026-11-12, fix/pocket-boot-audio-warmup-and-old-build-cleanup-2026-11-12]
+    branches: [main, feat/daily-login-pixel-scene-frame11-mainline, fix/daily-login-japanese-shop-depth-2026-11-08, feat/claude-modular-appearance-expansion-2026-11-08, recovery/claude-full-updates-on-build-146-2026-11-09, feat/settings-vinyl-player-2026-11-09, fix/build196-vinyl-ambience-loader-2026-11-09, feat/role-based-profile-databased-toolbar-2026-11-09, fix/build239-manual-audio-floating-fox-splash, feat/pocket-audio-architecture-2026-11-11, fix/build362-audio-update-2026-11-11, fix/preserve-source-audio-rate-2026-11-11, fix/settings-updater-downloadmanager-build375-2026-11-11, fix/pocket-cri-native-renderer-2026-11-11, fix/build378-cri-default-renderer-2026-11-11, fix/build379-cri-distortion-2026-11-11, fix/audio-director-startup-sync-2026-11-12, fix/audio-ready-gate-build398-2026-11-12, fix/updater-public-download-filemanager-2026-11-12, fix/pocket-boot-audio-warmup-and-old-build-cleanup-2026-11-12, rpg/wip-v15]
     paths:
       - "review-apk/**"
       - "docs/game/**"
@@ -233,7 +233,10 @@ jobs:
           grep -q 'gameSetMusicDuck' review-apk/app/src/main/java/com/merzkava/pocket/review/PocketCriAudioRuntime.java
           grep -q 'requestMusicFocus();' review-apk/app/src/main/java/com/merzkava/pocket/review/PocketCriAudioRuntime.java
           grep -q 'gameResumeAfterFocusLoss' review-apk/app/src/main/java/com/merzkava/pocket/review/PocketCriAudioRuntime.java
-          grep -q 'GAME_BGM_ASSETS.put("day", "day.adx")' review-apk/app/src/main/java/com/merzkava/pocket/review/PocketCriAudioRuntime.java
+          grep -Fq 'GAME_BGM_ASSETS.put("menu", "(Beiming Familia) Bgm-day cycle 3.mp3")' review-apk/app/src/main/java/com/merzkava/pocket/review/PocketCriAudioRuntime.java
+          grep -Fq 'GAME_BGM_ASSETS.put("day", "The Unfortunate Sleeping God.mp3")' review-apk/app/src/main/java/com/merzkava/pocket/review/PocketCriAudioRuntime.java
+          grep -Fq 'GAME_SFX_ASSETS.put("sound_pressure", "sound pressure.wav")' review-apk/app/src/main/java/com/merzkava/pocket/review/PocketCriAudioRuntime.java
+          grep -Fq 'GAME_SFX_ASSETS.put("guanghuang_show_start_up", "guanghuang show_start up.wav")' review-apk/app/src/main/java/com/merzkava/pocket/review/PocketCriAudioRuntime.java
           grep -q 'copyBundledGameAudio()' review-apk/app/src/main/java/com/merzkava/pocket/review/PocketCriAudioRuntime.java
           grep -q 'pocket:audio-effect' review-apk/web/src/main.js
           grep -q 'door-chime' review-apk/web/src/daily-login.js
@@ -310,8 +313,9 @@ jobs:
           DIST="review-apk/dist"
           CRI_AUDIO="$DIST/cri-audio"
 
-          # Source OGG/MP3/WAV files remain in the repository for editing only.
-          # CRI playback uses fourteen bundled ADX assets: original tracks, official themes and effects.
+          # Pocket source OGG/MP3/WAV files are excluded from the web distribution.
+          # Four temporary RPG test samples are staged later by Gradle under assets/cri-game-audio.
+          # Pocket CRI playback uses fourteen bundled ADX assets: original tracks, official themes and effects.
           rm -rf "$DIST/audio"
           find "$DIST" -type f -iregex '.*\.\(ogg\|mp3\|wav\|m4a\|aac\|flac\|opus\|wma\|aiff\)' -delete
 
@@ -408,10 +412,193 @@ jobs:
           done
           ADX_COUNT="$(unzip -Z1 "$APK" | grep -Ec '^assets/cri-audio/[^/]+\.adx$' || true)"
           test "$ADX_COUNT" -eq 14
-          LEGACY_AUDIO="$(unzip -Z1 "$APK" | grep -Ei '\.(ogg|mp3|wav|m4a|aac|flac|opus|wma|aiff)$' || true)"
+          EXPECTED_RPG_TEST_AUDIO=(
+            "assets/cri-game-audio/(Beiming Familia) Bgm-day cycle 3.mp3"
+            "assets/cri-game-audio/The Unfortunate Sleeping God.mp3"
+            "assets/cri-game-audio/sound pressure.wav"
+            "assets/cri-game-audio/guanghuang show_start up.wav"
+          )
+          for asset in "${EXPECTED_RPG_TEST_AUDIO[@]}"; do
+            unzip -Z1 "$APK" | grep -Fx "$asset"
+          done
+          RPG_AUDIO_IN_APK="$(unzip -Z1 "$APK" | grep -E '^assets/cri-game-audio/.*\.(mp3|wav)
+          OUTSIDE_ADX="$(unzip -Z1 "$APK" | grep -E '\.adx$' | grep -v '^assets/cri-audio/' || true)"
+          if [[ -n "$OUTSIDE_ADX" ]]; then
+            printf '%s\n' "$OUTSIDE_ADX"
+            echo "::error::Unexpected ADX file outside the CRI audio asset folder."
+            exit 1
+          fi
+      - name: Rename APK
+        run: |
+          mkdir -p dist
+          cp review-apk/app/build/outputs/apk/debug/app-debug.apk "dist/$POCKET_ARTIFACT_NAME.apk"
+          test -s dist/merzkava-pocket-shimaenaga.ico
+          test -s dist/merzkava-pocket-shimaenaga.png
+          ls -lh dist
+      - name: Clean up signing material
+        if: always()
+        shell: bash
+        run: |
+          rm -f "$RUNNER_TEMP/merzkava-pocket-upload.jks" "$RUNNER_TEMP/pocket-keystore-passphrase" "$RUNNER_TEMP/pocket-signing-check.csr"
+          rm -rf "$RUNNER_TEMP/cri-sdk"
+
+      - name: Publish public Pocket update release
+        if: github.ref != 'refs/heads/rpg/wip-v15'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK_PATH="dist/$POCKET_ARTIFACT_NAME.apk"
+          TAG="pocket-build-$POCKET_BUILD_NUMBER"
+          MANIFEST_PATH="dist/pocket-update.json"
+          NOTES_PATH="dist/pocket-release-notes.md"
+          PREVIOUS_TAG="$(git tag --list 'pocket-build-*' --sort=-version:refname | head -n1)"
+          if [[ -n "$PREVIOUS_TAG" ]]; then
+            NOTES_JSON="$(git log "$PREVIOUS_TAG..$GITHUB_SHA" --pretty=format:%s | jq -Rsc 'split("\n") | map(select(length > 0))')"
+          else
+            NOTES_JSON="$(git log -n 12 "$GITHUB_SHA" --pretty=format:%s | jq -Rsc 'split("\n") | map(select(length > 0))')"
+          fi
+          if [[ "$NOTES_JSON" == "[]" ]]; then
+            NOTES_JSON='["Maintenance and compatibility updates for Merzkava Pocket."]'
+          fi
+          APK_SIZE="$(stat -c%s "$APK_PATH")"
+          APK_SHA256="$(sha256sum "$APK_PATH" | awk '{print $1}')"
+          DOWNLOAD_URL="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$POCKET_ARTIFACT_NAME.apk"
+          jq -n \
+            --arg packageName "com.merzkava.pocket" \
+            --arg tag "$TAG" \
+            --arg versionName "$POCKET_VERSION" \
+            --arg commit "$POCKET_COMMIT" \
+            --arg apkName "$POCKET_ARTIFACT_NAME.apk" \
+            --arg downloadUrl "$DOWNLOAD_URL" \
+            --arg sha256 "$APK_SHA256" \
+            --argjson buildNumber "$POCKET_BUILD_NUMBER" \
+            --argjson apkSizeBytes "$APK_SIZE" \
+            --argjson notes "$NOTES_JSON" \
+            '{packageName:$packageName,tag:$tag,buildNumber:$buildNumber,versionName:$versionName,commit:$commit,apkName:$apkName,downloadUrl:$downloadUrl,apkSizeBytes:$apkSizeBytes,sha256:$sha256,notes:$notes}' \
+            > "$MANIFEST_PATH"
+          {
+            echo "## Merzkava Pocket Build #$POCKET_BUILD_NUMBER"
+            echo
+            echo "- Version: $POCKET_VERSION"
+            echo "- Commit: $POCKET_COMMIT"
+            echo "- APK size: $(numfmt --to=iec-i --suffix=B "$APK_SIZE")"
+            echo "- SHA-256: `$APK_SHA256`"
+            echo
+            echo "### What's new"
+            printf '%s' "$NOTES_JSON" | jq -r '.[] | "- " + .'
+            echo
+            echo "The APK is signed with the persistent Merzkava Pocket release key."
+          } > "$NOTES_PATH"
+          gh release create "$TAG" "$APK_PATH" "$MANIFEST_PATH" \
+            --title "Merzkava Pocket Build #$POCKET_BUILD_NUMBER" \
+            --notes-file "$NOTES_PATH" \
+            --latest
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.POCKET_ARTIFACT_NAME }}
+          path: |
+            dist/${{ env.POCKET_ARTIFACT_NAME }}.apk
+            dist/merzkava-pocket-shimaenaga.ico
+            dist/merzkava-pocket-shimaenaga.png
+          if-no-files-found: error
+          retention-days: 30
+
+ | sort || true)"
+          EXPECTED_RPG_AUDIO_IN_APK="$(printf '%s\n' "${EXPECTED_RPG_TEST_AUDIO[@]}" | sort)"
+          if [[ "$RPG_AUDIO_IN_APK" != "$EXPECTED_RPG_AUDIO_IN_APK" ]]; then
+            printf 'Expected RPG test audio:\n%s\nFound:\n%s\n' "$EXPECTED_RPG_AUDIO_IN_APK" "$RPG_AUDIO_IN_APK"
+            echo "::error::The APK does not contain exactly the four temporary RPG audio test files."
+            exit 1
+          fi
+          LEGACY_AUDIO="$(unzip -Z1 "$APK" | grep -Ei '\.(ogg|mp3|wav|m4a|aac|flac|opus|wma|aiff)
+          OUTSIDE_ADX="$(unzip -Z1 "$APK" | grep -E '\.adx$' | grep -v '^assets/cri-audio/' || true)"
+          if [[ -n "$OUTSIDE_ADX" ]]; then
+            printf '%s\n' "$OUTSIDE_ADX"
+            echo "::error::Unexpected ADX file outside the CRI audio asset folder."
+            exit 1
+          fi
+      - name: Rename APK
+        run: |
+          mkdir -p dist
+          cp review-apk/app/build/outputs/apk/debug/app-debug.apk "dist/$POCKET_ARTIFACT_NAME.apk"
+          test -s dist/merzkava-pocket-shimaenaga.ico
+          test -s dist/merzkava-pocket-shimaenaga.png
+          ls -lh dist
+      - name: Clean up signing material
+        if: always()
+        shell: bash
+        run: |
+          rm -f "$RUNNER_TEMP/merzkava-pocket-upload.jks" "$RUNNER_TEMP/pocket-keystore-passphrase" "$RUNNER_TEMP/pocket-signing-check.csr"
+          rm -rf "$RUNNER_TEMP/cri-sdk"
+
+      - name: Publish public Pocket update release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK_PATH="dist/$POCKET_ARTIFACT_NAME.apk"
+          TAG="pocket-build-$POCKET_BUILD_NUMBER"
+          MANIFEST_PATH="dist/pocket-update.json"
+          NOTES_PATH="dist/pocket-release-notes.md"
+          PREVIOUS_TAG="$(git tag --list 'pocket-build-*' --sort=-version:refname | head -n1)"
+          if [[ -n "$PREVIOUS_TAG" ]]; then
+            NOTES_JSON="$(git log "$PREVIOUS_TAG..$GITHUB_SHA" --pretty=format:%s | jq -Rsc 'split("\n") | map(select(length > 0))')"
+          else
+            NOTES_JSON="$(git log -n 12 "$GITHUB_SHA" --pretty=format:%s | jq -Rsc 'split("\n") | map(select(length > 0))')"
+          fi
+          if [[ "$NOTES_JSON" == "[]" ]]; then
+            NOTES_JSON='["Maintenance and compatibility updates for Merzkava Pocket."]'
+          fi
+          APK_SIZE="$(stat -c%s "$APK_PATH")"
+          APK_SHA256="$(sha256sum "$APK_PATH" | awk '{print $1}')"
+          DOWNLOAD_URL="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$POCKET_ARTIFACT_NAME.apk"
+          jq -n \
+            --arg packageName "com.merzkava.pocket" \
+            --arg tag "$TAG" \
+            --arg versionName "$POCKET_VERSION" \
+            --arg commit "$POCKET_COMMIT" \
+            --arg apkName "$POCKET_ARTIFACT_NAME.apk" \
+            --arg downloadUrl "$DOWNLOAD_URL" \
+            --arg sha256 "$APK_SHA256" \
+            --argjson buildNumber "$POCKET_BUILD_NUMBER" \
+            --argjson apkSizeBytes "$APK_SIZE" \
+            --argjson notes "$NOTES_JSON" \
+            '{packageName:$packageName,tag:$tag,buildNumber:$buildNumber,versionName:$versionName,commit:$commit,apkName:$apkName,downloadUrl:$downloadUrl,apkSizeBytes:$apkSizeBytes,sha256:$sha256,notes:$notes}' \
+            > "$MANIFEST_PATH"
+          {
+            echo "## Merzkava Pocket Build #$POCKET_BUILD_NUMBER"
+            echo
+            echo "- Version: $POCKET_VERSION"
+            echo "- Commit: $POCKET_COMMIT"
+            echo "- APK size: $(numfmt --to=iec-i --suffix=B "$APK_SIZE")"
+            echo "- SHA-256: `$APK_SHA256`"
+            echo
+            echo "### What's new"
+            printf '%s' "$NOTES_JSON" | jq -r '.[] | "- " + .'
+            echo
+            echo "The APK is signed with the persistent Merzkava Pocket release key."
+          } > "$NOTES_PATH"
+          gh release create "$TAG" "$APK_PATH" "$MANIFEST_PATH" \
+            --title "Merzkava Pocket Build #$POCKET_BUILD_NUMBER" \
+            --notes-file "$NOTES_PATH" \
+            --latest
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.POCKET_ARTIFACT_NAME }}
+          path: |
+            dist/${{ env.POCKET_ARTIFACT_NAME }}.apk
+            dist/merzkava-pocket-shimaenaga.ico
+            dist/merzkava-pocket-shimaenaga.png
+          if-no-files-found: error
+          retention-days: 30
+
+ | grep -v '^assets/cri-game-audio/' || true)"
           if [[ -n "$LEGACY_AUDIO" ]]; then
             printf '%s\n' "$LEGACY_AUDIO"
-            echo "::error::Legacy OGG/MP3/WAV or other source audio was found inside the APK."
+            echo "::error::Unexpected legacy audio was found outside the dedicated RPG test audio asset folder."
             exit 1
           fi
           OUTSIDE_ADX="$(unzip -Z1 "$APK" | grep -E '\.adx$' | grep -v '^assets/cri-audio/' || true)"
