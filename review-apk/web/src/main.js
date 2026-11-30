@@ -30,6 +30,36 @@ const audioDirector = createPocketAudioDirector({
     if (vinylDesigns.getState().mode === "auto") vinylDesigns.rotateRandom("track-end");
   }
 });
+
+let rpgAudioActive = false;
+let pocketAudioBeforeRpg = null;
+window.addEventListener("merzkava:game-audio", event => {
+  const active = event.detail?.active === true;
+  if (active === rpgAudioActive) return;
+
+  if (active) {
+    const state = audioDirector.getState();
+    pocketAudioBeforeRpg = {
+      track: state.track,
+      wasPlaying: state.isPlaying || state.isStarting || state.motorRunning || state.needleDown,
+      wasPaused: state.isPaused
+    };
+    rpgAudioActive = true;
+    audioDirector.stop();
+    return;
+  }
+
+  rpgAudioActive = false;
+  const previous = pocketAudioBeforeRpg;
+  pocketAudioBeforeRpg = null;
+  if (!previous) return;
+
+  if (previous.wasPlaying) {
+    audioDirector.startPlayback();
+  } else if (previous.wasPaused && typeof native?.criPlayTrackPaused === "function") {
+    native.criPlayTrackPaused(previous.track);
+  }
+});
 // Begin the sequential, low-priority boot cache pass before login/splash completes.
 // It does not start audio or alter the CRI renderer; startup playback queues behind it.
 try { native?.criPrewarmMusicLibrary?.(audioDirector.getState().track); } catch {}
@@ -108,8 +138,10 @@ window.PocketNativeCallbacks = {
     }
   },
   audioState(channel, state, error, generation) {
-    audioDirector.updateNativeState(channel, state, error, generation);
-    syncAudioUI();
+    if (!rpgAudioActive) {
+      audioDirector.updateNativeState(channel, state, error, generation);
+      syncAudioUI();
+    }
   },
   mediaControl(command, value) {
     audioDirector.handleMediaControl(command, value);
