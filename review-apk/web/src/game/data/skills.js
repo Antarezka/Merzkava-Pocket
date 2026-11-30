@@ -3,7 +3,7 @@
 //  * every class has its own sparse Skill Book tree (milestone levels 9 / 20 / 60 ...) + four signature Ultimates at Lv 100 / 300 / 404 / 666
 //  * unlocking a skill needs: the class (owned), the character level, the parent skill, skill books (monster drops) and, from tier 2 up, catalogue materials
 //  * an unlocked ordinary skill stays in the Skill Library and can be equipped whatever class / weapon is active; an Ultimate only works while ITS class is active
-//  * the Skill Book screen shows only the ACTIVE class; unowned classes and Advanced Classes are never shown (no locked entries, silhouettes or hints)
+//  * the Skill Book screen shows only the ACTIVE class; unowned classes and Hidden Classes are never shown (no locked entries, silhouettes or hints)
 // Names / numbers are placeholders - the brief says the detailed skill lists are still to be designed.
 export const SLOT_COUNT = 4, FIRST_CLASS_LEVEL = 9, ULT_LEVELS = [100, 300, 404, 666];
 export const CLASS_COST = 8, SWITCH_COST = 2;     // xc (placeholder)
@@ -26,8 +26,9 @@ export const CLASSES = [
   { id: "scriptor", name: "Saviour Scriptor", weapon: "Grimoire", label: "Mantra", identity: "The power of ancient script, both sacred and accursed", m: "seal", c: "rose" },   // label = what the Class Change plate shows before the dot (owner plate: "Mantra · The power of ...")
 ];
 export const CLASS = Object.fromEntries(CLASSES.map((c) => [c.id, c]));
-/** Advanced Classes are discovered in the world (achievement clues + lore + NPC side quest). They are intentionally NOT in CLASSES and never listed by any UI: only an ACQUIRED one may appear. */
-export const ADVANCED = [{ id: "heavenlydemon", name: "Heavenly Demon" }, { id: "heavenlysovereign", name: "Heavenly Sovereign" }];
+/** Hidden Classes (owner file 30 Nov: the old term "Advanced Class" is retired) are discovered in the world (achievement clues + lore + NPC side quest). They are intentionally NOT in CLASSES and never listed by any UI: only an ACQUIRED one may appear. */
+// the roster is exactly TWO: Heavenly Demon (Golden Inscribed Blade) and Sacred Mantra Archiver (Orbital Ring Crown). Sacred Mantra Archiver REPLACES the earlier "Heavenly Sovereign" - it is not a third class.
+export const HIDDEN = [{ id: "heavenlydemon", name: "Heavenly Demon" }, { id: "sacredmantraarchiver", name: "Sacred Mantra Archiver" }];
 
 const DEF = { hit: { cd: 9, chant: 0.5, fx: "vslash" }, aoe: { cd: 12, chant: 0.8, fx: "aura" }, heal: { cd: 20, chant: 0.9, fx: "heal" }, buff: { cd: 28, chant: 0.4, fx: "guard" } };
 const COL = { azure: "78,168,255", jade: "63,224,160", violet: "169,123,255", orange: "255,138,61", crimson: "255,90,74", ember: "255,95,42", rose: "255,122,168", gold: "255,194,71", white: "238,243,255", ink: "211,217,234", ice: "143,230,255", teal: "47,212,212" };
@@ -137,5 +138,5 @@ export function rollBooks(sp, luck = 0, rnd = Math.random) {
   const w = pool.map((s) => 1 / Math.pow(tierOf(s), 1.3)), tot = w.reduce((a, b) => a + b, 0); let x = rnd() * tot, pick = pool[0]; for (let i = 0; i < pool.length; i++) { x -= w[i]; if (x <= 0) { pick = pool[i]; break; } }
   return [{ id: pick.id, n: sp.tier === "boss" ? 2 + Math.floor(rnd() * 3) : sp.tier === "sub" ? 1 + Math.floor(rnd() * 2) : 1 }];
 }
-// ---------------------------------------------------------------- Advanced Classes: state only, no UI (discovery happens through achievements, lore and NPCs)
-export function advancedRec(eco) { const f = eco.state.flags, a = (f.adv ||= { clues: {}, lore: {}, silhouette: [], owned: [] }); return a; }
+// ---------------------------------------------------------------- Hidden Classes: state only, no UI (discovery happens through achievements, lore and NPCs)
+export function hiddenRec(eco) { const f = eco.state.flags, a = (f.adv ||= { clues: {}, lore: {}, silhouette: [], owned: [] }); for (const k of ["owned", "silhouette"]) if (Array.isArray(a[k])) a[k] = a[k].map((x) => x === "heavenlysovereign" ? "sacredmantraarchiver" : x); return a; }   // flag key "adv" kept so existing saves load; the replaced id is migrated
