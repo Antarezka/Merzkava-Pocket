@@ -36,5 +36,7 @@ conversion is claimed here. Add only the actual owner-supplied/approved converte
 assets. The runtime warns when the bank is absent and reports a missing asset for
 a requested track or cue; it does not substitute Pocket vinyl music.
 
-The shared CRI native player allocation is 12 total channels: Pocket uses 0–5;
-RPG uses the isolated music/UI/combat/world/footstep/ambience channels 6–11.
+The shared CRI native player allocation is 18 total channels: Pocket uses 0–5;
+RPG has twelve dedicated player channels 6–17 (music, UI, combat, world,
+footsteps, ambience, skill, weapon, creature, voice, environment, cinematic).
+The two audio domains do not share a CRI player slot.
