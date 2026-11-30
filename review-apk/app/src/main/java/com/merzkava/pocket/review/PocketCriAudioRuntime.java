@@ -1495,6 +1495,8 @@ public final class PocketCriAudioRuntime {
                 publish(CHANNEL_NAMES[channel], "idle", "", generation);
             });
         }
+        // Keep Android audio focus only when the Pocket vinyl/music domain is still active.
+        if (!musicStreamActive && !ambienceStreamActive) abandonMusicFocus();
     }
 
     public void setMasterVolume(int value) {
