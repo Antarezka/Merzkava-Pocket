@@ -622,6 +622,10 @@ public final class PocketCriAudioRuntime {
         return playTrack(trackId, 0L, true);
     }
 
+    public boolean playTrackPausedFrom(String trackId, long startTimeMs) {
+        return playTrack(trackId, startTimeMs, true);
+    }
+
     private boolean playTrack(String trackId, long startTimeMs, boolean startPaused) {
         if (!initialize()) return false;
         final String id = trackId == null ? "" : trackId.trim().toLowerCase(java.util.Locale.ROOT);
