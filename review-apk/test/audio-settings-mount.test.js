@@ -599,7 +599,7 @@ test("Legacy source audio is excluded from the web distribution and final APK", 
   assert.ok(buildWorkflowSource.includes("find \"$DIST\" -type f"));
   assert.ok(buildWorkflowSource.includes("test \"$ADX_COUNT\" -eq 14"));
   assert.ok(buildWorkflowSource.includes("Legacy source audio is still present in the app distribution."));
-  assert.ok(buildWorkflowSource.includes("Legacy OGG/MP3/WAV or other source audio was found inside the APK."));
+  assert.ok(buildWorkflowSource.includes("Unexpected legacy audio was found outside the dedicated RPG test audio asset folder."));
   assert.ok(buildWorkflowSource.includes('unzip -Z1 "$APK"'));
 });
 
