@@ -1,5 +1,5 @@
 // RPG audio adapter — dedicated game channels inside Pocket's shared CRI AtomEx runtime.
-// Pocket vinyl/app audio remains isolated on channels 0–5; RPG audio uses channels 6–11.
+// Pocket vinyl/app audio remains isolated on channels 0–5; RPG audio uses channels 6–17.
 const nb = () => (typeof window !== "undefined" ? window.PocketNative : null) || null;
 const call = (name, ...args) => {
   try {
@@ -139,6 +139,9 @@ export function createMusic({ base, getOpts }) {
       want = null;
       wantFrom = 0;
       playing = true;
+      // If the WebView entered bubble/background mode during ADX decoding,
+      // carry that pause through to the newly started native player.
+      if (hidden) call("criGamePause", true);
       return handle;
     },
     stop(fade = 0.8) {
