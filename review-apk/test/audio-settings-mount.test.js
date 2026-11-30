@@ -141,7 +141,10 @@ test("CRI has separate, simultaneous channels for music, crackle, stylus and rec
   assert.match(runtimeSource, /BUS_UI\s*=\s*3/);
   assert.match(runtimeSource, /BUS_SFX\s*=\s*4/);
   assert.match(runtimeSource, /setAmbienceVolume\(int value\)/);
-  assert.match(nativeSource, /kChannelCount\s*=\s*6/);
+  assert.match(nativeSource, /kChannelCount\s*=\s*12/);
+  assert.match(runtimeSource, /GAME_CHANNEL_MUSIC\\s*=\\s*6/);
+  assert.match(runtimeSource, /GAME_CHANNEL_AMBIENCE\\s*=\\s*11/);
+  assert.match(runtimeSource, /CHANNEL_NAMES\\s*=\\s*\\{[\\s\\S]*"game-music"[\\s\\S]*"game-ambience"/);
 });
 
 test("Bundled CRI ADX is decoded to canonical PCM16 WAV before CRI playback", () => {
@@ -160,7 +163,7 @@ test("Bundled CRI ADX is decoded to canonical PCM16 WAV before CRI playback", ()
   assert.doesNotMatch(nativeSource, /kFormatWaveMemory|gMemoryWaveAssets|gRetiredMemoryWaveAssets/);
 });
 
-test("Decoded PCM WAV and imported PCM WAV share six CRI streaming voices", () => {
+test("Decoded PCM WAV and imported PCM WAV share twelve isolated CRI streaming voices", () => {
   assert.match(nativeSource, /wavePoolConfig\.num_voices\s*=\s*kChannelCount/);
   assert.match(nativeSource, /wavePoolConfig\.player_config\.streaming_flag\s*=\s*CRI_TRUE/);
   assert.match(nativeSource, /criAtomExVoicePool_AllocateWaveVoicePool\(&wavePoolConfig/);
