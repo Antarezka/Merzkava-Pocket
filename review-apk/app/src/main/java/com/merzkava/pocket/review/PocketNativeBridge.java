@@ -121,6 +121,40 @@ public final class PocketNativeBridge {
         return true;
     }
 
+    // Dedicated RPG audio API. It shares the CRI AtomEx engine but never
+    // borrows Pocket's music/vinyl/effect players (channels 0–5).
+    @JavascriptInterface public boolean criGameEnter() {
+        return criAudio.gameEnter();
+    }
+
+    @JavascriptInterface public boolean criGamePlay(String trackId, boolean loop, long startTimeMs, int fadeMs, float volume) {
+        return criAudio.gamePlayTrack(trackId, loop, startTimeMs, fadeMs, volume);
+    }
+
+    @JavascriptInterface public boolean criGameSfx(String effectId, float volume) {
+        return criAudio.gamePlayEffect(effectId, volume);
+    }
+
+    @JavascriptInterface public long criGameTimeMs() {
+        return criAudio.gameMusicPositionMs();
+    }
+
+    @JavascriptInterface public boolean criGamePause(boolean paused) {
+        return criAudio.gamePauseMusic(paused);
+    }
+
+    @JavascriptInterface public boolean criGameStop(int fadeMs) {
+        return criAudio.gameStopMusic(fadeMs);
+    }
+
+    @JavascriptInterface public boolean criGameVolume(float volume, int durationMs) {
+        return criAudio.gameSetMusicVolume(volume, durationMs);
+    }
+
+    @JavascriptInterface public void criGameExit() {
+        criAudio.gameExit();
+    }
+
     // Single CRI command surface for every application-layer audio request.
     @JavascriptInterface public boolean criPlayTrack(String trackId) {
         return criAudio.playTrack(trackId);
