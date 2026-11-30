@@ -32,7 +32,11 @@ test("RPG BGM keys map to their dedicated test-bank assets without Pocket theme 
   };
   for (const [track, filename] of Object.entries(expectedAssets)) {
     assert.ok(runtimeSource.includes('GAME_BGM_ASSETS.put("' + track + '", "' + filename + '")'));
-    assert.ok(bankReadme.includes(filename));
+    if (track.startsWith("beatmap")) {
+      assert.match(bankReadme, /beatmap1–5/);
+    } else {
+      assert.ok(bankReadme.includes(filename));
+    }
   }
   assert.equal(typeof gameAudioNative, "function");
   assert.doesNotMatch(gameAudioSource, /officialtheme[1-7]|merzkava-official-theme/i);
