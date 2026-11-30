@@ -59,7 +59,7 @@ public final class PocketCriAudioRuntime {
     private static final int CHANNEL_RECORD = 3;
     private static final int CHANNEL_DOOR_CHIME = 4;
     private static final int CHANNEL_DOOR_RATTLE = 5;
-    // The Pocket app retains channels 0–5. The RPG owns isolated CRI players 6–11.
+    // The Pocket app retains channels 0–5. The RPG owns isolated CRI players 6–17.
     private static final int GAME_CHANNEL_MUSIC = 6;
     private static final int GAME_CHANNEL_UI = 7;
     private static final int GAME_CHANNEL_COMBAT = 8;
@@ -1368,17 +1368,26 @@ public final class PocketCriAudioRuntime {
         final long startAtMs = requestedStartMs;
         gameMusicPositionBaseMs = startAtMs;
         final long generation = generations[GAME_CHANNEL_MUSIC].incrementAndGet();
-        gameMusicPaused = false;
+        // Preserve an existing background/bubble pause across a track switch.
         cancelChannelFade(GAME_CHANNEL_MUSIC);
         publish("game-music", "preparing", "", generation);
         prepareAdxForCri(file, GAME_CHANNEL_MUSIC, generation, new AudioPrepared() {
             @Override public void onReady(File wav, AudioMetadata metadata) {
                 if (disposed || generation != generations[GAME_CHANNEL_MUSIC].get()) return;
-                float safeVolume = Math.max(0f, Math.min(1f, volume));
+                float safeVolume = effectiveChannelVolume(GAME_CHANNEL_MUSIC);
+                Runnable onStarted = () -> {
+                    if (fadeMs > 0) fadeChannelTo(GAME_CHANNEL_MUSIC, 1f, fadeMs, null);
+                    if (gameMusicPaused) {
+                        commands.execute(() -> {
+                            if (!disposed && generation == generations[GAME_CHANNEL_MUSIC].get()) {
+                                nativePause(GAME_CHANNEL_MUSIC, true);
+                            }
+                        });
+                    }
+                };
                 startFileAtVolume(
                     GAME_CHANNEL_MUSIC, wav, FORMAT_WAVE, metadata, safeVolume,
-                    fadeMs > 0 ? 0f : 1f, loop, startAtMs, generation,
-                    fadeMs > 0 ? () -> fadeChannelTo(GAME_CHANNEL_MUSIC, 1f, fadeMs, null) : null
+                    fadeMs > 0 ? 0f : 1f, loop, startAtMs, generation, onStarted
                 );
             }
             @Override public void onError(String message, Exception cause) {
@@ -1420,7 +1429,7 @@ public final class PocketCriAudioRuntime {
             @Override public void onReady(File wav, AudioMetadata metadata) {
                 if (disposed || generation != generations[channel].get()) return;
                 startFileAtVolume(channel, wav, FORMAT_WAVE, metadata,
-                    Math.max(0f, Math.min(1f, volume)), 1f, false, 0L, generation, null);
+                    effectiveChannelVolume(channel), 1f, false, 0L, generation, null);
             }
             @Override public void onError(String message, Exception cause) {
                 if (disposed || generation != generations[channel].get()) return;
@@ -1445,8 +1454,9 @@ public final class PocketCriAudioRuntime {
         if (!initialized || disposed) return false;
         final float safe = Math.max(0f, Math.min(1f, value));
         gameMusicVolume = Math.round(safe * 100f);
-        if (durationMs > 0) fadeChannelTo(GAME_CHANNEL_MUSIC, safe, durationMs, null);
-        else setChannelVolume(GAME_CHANNEL_MUSIC, safe);
+        float effective = effectiveChannelVolume(GAME_CHANNEL_MUSIC);
+        if (durationMs > 0) fadeChannelTo(GAME_CHANNEL_MUSIC, effective, durationMs, null);
+        else setChannelVolume(GAME_CHANNEL_MUSIC, effective);
         return true;
     }
 
