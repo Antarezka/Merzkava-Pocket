@@ -44,6 +44,10 @@ export function mountGame(host, { identity, storage = window.localStorage, base 
   for (const c of CLASSES) root.style.setProperty("--i-ill-" + c.id, `url("${new URL(`${base}game-art/classes/ill_${c.id}.webp`, document.baseURI).href}")`);   // class illustrations (cropped from the owner Class Change mock + Saviour Scriptor plate) for the Class Change cards; a new class = add its ill_<id>.webp
   const canvas = h("canvas", { class: "gm-canvas gm-hidden" }), screenEl = h("div", { class: "gm-screen" }), hud = h("div", { class: "gm-hud gm-hidden" }), layer = h("div", { class: "gm-layer", style: "pointer-events:none" }), toastBox = h("div", { class: "gh-toasts" });
   layer.style.pointerEvents = "none"; new MutationObserver(() => { layer.style.pointerEvents = layer.children.length ? "auto" : "none"; }).observe(layer, { childList: true });
+  // HUD visibility follows the active screen / UI state (Build 434 P0-03): the gameplay HUD is hidden behind full screens (Options, Pause, Beat timing = Options) and behind blurred sheets (.gp: Class Change, Bag ...).
+  // It sits above screenEl in the DOM, so it used to show through them. One rule, re-evaluated when a screen or a sheet appears / disappears (no per-frame work).
+  const syncHud = () => { const off = screen !== "play" || !screenEl.classList.contains("gm-hidden") || !!layer.querySelector(".gp"); hud.classList.toggle("gm-hud-off", off); };
+  new MutationObserver(syncHud).observe(layer, { childList: true }); new MutationObserver(syncHud).observe(screenEl, { attributes: true, attributeFilter: ["class"], childList: true });
   const frame = h("div", { class: "gm-frame" }), uiBox = h("div", { class: "gm-ui" }); uiBox.append(screenEl, hud, layer, toastBox); frame.append(canvas, uiBox); root.append(frame); host.append(root);
   // portrait-only window: fit the frame to the host on every resize (window resize, orientation change, mini-window drag/resize)
   function fit() {

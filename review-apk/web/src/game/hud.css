@@ -183,3 +183,5 @@
 .prs-foe .hd-hero,.prs-foe .hd-pan{filter:brightness(.52) saturate(.55) contrast(1.08) drop-shadow(0 0 calc(var(--u)*5) rgba(120,10,40,.55));animation:hd-prs-sh .42s steps(2,end) infinite}
 @keyframes hd-prs-sh{0%{translate:0 0}25%{translate:calc(var(--u)*1.6) calc(var(--u)*-1)}50%{translate:calc(var(--u)*-1.4) calc(var(--u)*1.2)}75%{translate:calc(var(--u)*.8) calc(var(--u)*1.4)}100%{translate:0 0}}
 @media (prefers-reduced-motion:reduce){.prs-foe .hd-hero,.prs-foe .hd-pan{animation:none}}
+/* Build 434 P0-03: gameplay HUD hidden while a full screen (Options / Pause / Beat timing) or a blurred sheet (Class Change, Bag ...) is open; visibility keeps the layout so showing it again costs nothing */
+.gm-hud.gm-hud-off{visibility:hidden;pointer-events:none}
