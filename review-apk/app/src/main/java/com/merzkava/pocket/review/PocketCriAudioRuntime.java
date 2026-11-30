@@ -236,7 +236,7 @@ public final class PocketCriAudioRuntime {
                 return false;
             }
             createMediaSession();
-            Log.i(TAG, "CRI ADX LE initialized; Pocket uses channels 0–5 and RPG uses isolated channels 6–11.");
+            Log.i(TAG, "CRI ADX LE initialized; Pocket uses channels 0–5 and RPG uses isolated channels 6–17.");
             return true;
         } catch (Exception error) {
             Log.e(TAG, "CRI initialization failed", error);
