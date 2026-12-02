@@ -8,6 +8,7 @@ import { drawHouse, drawFacility, drawConstructionSite, drawCart, drawMarker, fa
 import { minuteOfDay } from "./data/clock.js";
 import * as A from "./art/animate.js";
 import { Grinder } from "./combat.js";
+import { Weather } from "./weather.js";
 
 const CHAR_H = 118, SPEED = 170;
 const DIR_ROW = { S: [0, false], SE: [1, false], E: [2, false], NE: [3, false], N: [4, false], NW: [5, false], W: [6, false], SW: [7, false] };   // every direction is its own traced view
@@ -23,7 +24,7 @@ export class GameEngine {
     this.lock = 0; this._npcCell = new Map(); this.areas = arguments[0].areas || null; this.areaId = world.areaId || "home"; this.fade = 0; this.fadeTask = null; this.busy = false;
     this.houseLevel = Math.max(1, Math.min(3, economy.state.flags?.house_level || 1)); this._houseSprite = drawHouse(this.houseLevel); this._cart = drawCart(); this._ping = drawMarker("ping"); this._sparkle = drawMarker("sparkle");
     this._facSprites = new Map(); this._construct = new Map(); this.npc = null;
-    this.setAppearanceSheet(appearance); this.grind = new Grinder(this);
+    this.setAppearanceSheet(appearance); this.grind = new Grinder(this); this.weather = new Weather(this);
     const st = this.eco.state, w = this.world, sp = st.position && Number.isFinite(st.position.x) ? st.position : { x: (w.spawn.c + 0.5) * w.tile, y: (w.spawn.r + 0.5) * w.tile };
     this.player.x = sp.x; this.player.y = sp.y;
     this._bind(); this.resize();
@@ -223,7 +224,7 @@ export class GameEngine {
 
   // ------------------------------------------------------------ update / draw
   update(dt) {
-    this.time += dt; this.dt = dt; this._tickFade(dt); const p = this.player, w = this.world; if (!this.busy && !this.lock) this.grind.update(dt); this.updateParts(dt); this._checkExits(dt);
+    this.time += dt; this.dt = dt; this._tickFade(dt); this.weather.tick(dt); const p = this.player, w = this.world; if (!this.busy && !this.lock) this.grind.update(dt); this.updateParts(dt); this._checkExits(dt);
     { const pr = p.action?.pr; if (pr?.sway) { pr.shake = 1; this._leafT = (this._leafT || 0) - dt; if (this._leafT <= 0) { this._leafT = 0.32; if (/^tree_/.test(pr.name)) this.burstLeaves(pr, 2); } } }
     if (p.action) {
       p.action.t += dt; p.moving = false;
@@ -245,13 +246,14 @@ export class GameEngine {
     const m = this.eco.merchant(); this._merchantHere = !!m.present;
     if (m.present && !this._cartPlaced) { this._cartPlaced = true; }
   }
-  sun() { const m = minuteOfDay(this.eco.now()) / 60, s = Math.max(-1, Math.min(1, (m - 12) / 6.5)), a = m < 5.5 || m > 19.5 ? 0 : Math.min(1, (m - 5.5) / 1.5, (19.5 - m) / 1.5); return { shx: 0.55 * s, shy: 0.14 + 0.16 * Math.abs(s), a: a * (this.world.amb?.shadow ?? 1) }; }
+  _hour() { const t = this.world?.test; return t && t.hour != null ? t.hour : minuteOfDay(this.eco.now()) / 60; }   // test maps pin the time of day (repeatable light) - world.test.hour
+  sun() { const m = this._hour(), s = Math.max(-1, Math.min(1, (m - 12) / 6.5)), a = m < 5.5 || m > 19.5 ? 0 : Math.min(1, (m - 5.5) / 1.5, (19.5 - m) / 1.5); return { shx: 0.55 * s, shy: 0.14 + 0.16 * Math.abs(s), a: a * (this.world.amb?.shadow ?? 1) * this.weather.sunK() }; }
   // falling-leaf particles (tree gathering, bushes)
   burstLeaves(pr, n) { const col = /^tree_/.test(pr.name) ? A.leafColourOf(pr.name) : "#8fb05a", P = this.parts || (this.parts = []); for (let i = 0; i < n && P.length < 120; i++) P.push({ x: pr.x + (Math.random() - 0.5) * pr.w * 0.5, y: pr.y - pr.h * (0.45 + Math.random() * 0.45), vx: -14 + Math.random() * 46, vy: -18 + Math.random() * 26, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 6, t: 0, life: 1.8 + Math.random() * 1.2, col, s: 0.8 + Math.random() * 0.5, g: Math.random() * 6 }); }
   updateParts(dt) { const P = this.parts; if (!P?.length) return; for (const q of P) { q.t += dt; q.vy = Math.min(46, q.vy + 55 * dt); q.vx += (Math.sin(this.time * 2 + q.g) * 26 - q.vx * 0.4) * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.rot += q.vr * dt; } this.parts = P.filter((q) => q.t < q.life); }
   drawParts(c) { const P = this.parts; if (!P?.length) return; c.save(); for (const q of P) { c.globalAlpha = Math.min(1, (q.life - q.t) / 0.5); A.drawLeaf(c, q.x, q.y, q.rot, q.s, q.col, Math.cos(this.time * 3 + q.g)); } c.restore(); }
   tint() { // multiply colour for time of day
-    const sim = this.eco.now(), m = minuteOfDay(sim) / 60, k = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t)), day = [255, 255, 255], dusk = [255, 200, 165], night = [95, 110, 175], dawn = [255, 214, 185];
+    const m = this._hour(), k = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t)), day = [255, 255, 255], dusk = [255, 200, 165], night = [95, 110, 175], dawn = [255, 214, 185];
     if (m < 4.5) return night; if (m < 6) return k(night, dawn, (m - 4.5) / 1.5); if (m < 8) return k(dawn, day, (m - 6) / 2); if (m < 16.5) return day;
     if (m < 18.5) return k(day, dusk, (m - 16.5) / 2); if (m < 20.5) return k(dusk, night, (m - 18.5) / 2); return night;
   }
@@ -295,9 +297,11 @@ export class GameEngine {
     for (const mk of this.markers) { const k = mk.t / 1.0; c.save(); c.globalAlpha = 1 - k; if (mk.spark) c.drawImage(this._sparkle, mk.x - 20, mk.y - 20 - k * 30, 40, 40); else if (mk.plus) { c.strokeStyle = "#fff4cf"; c.lineWidth = 3; c.shadowColor = "#000"; c.shadowBlur = 4; const a = 9 + k * 6; c.beginPath(); c.moveTo(mk.x - a, mk.y); c.lineTo(mk.x + a, mk.y); c.moveTo(mk.x, mk.y - a); c.lineTo(mk.x, mk.y + a); c.stroke(); } else c.drawImage(this._ping, mk.x - 22 - k * 10, mk.y - 22 - k * 6, 44 + k * 20, 44 + k * 12); c.restore(); }
     if (sun.a > 0.05) A.drawBlobs(c, w, this.time, view, { n: 7, rgb: "36,48,92", a: 0.11 * sun.a, speed: 14, rx: 380, ry: 210, seed: 3 });   // drifting cloud shadows
     A.drawAmbient(c, this.time, view, w.amb); if (w.amb?.fog) A.drawBlobs(c, w, this.time, view, { n: 20, rgb: w.amb.fogRgb || "226,232,238", a: w.amb.fog, speed: 7, rx: 300, ry: 140, seed: 7 });
+    this.weather.draw(c, view, this.time, w);   // wind is a state (animate.WIND); fog / rain / lightning are drawn here (V20-TEST-02)
     // time-of-day tint
     c.setTransform(dpr, 0, 0, dpr, 0, 0); const t = this.tint(); if (t[0] < 250 || t[2] < 250) { c.save(); c.globalCompositeOperation = "multiply"; c.fillStyle = `rgb(${t[0]},${t[1]},${t[2]})`; c.fillRect(0, 0, this.vw, this.vh); c.restore(); }
     if (w.amb?.tone) { const [tr, tg, tb, ta] = w.amb.tone; c.save(); c.fillStyle = `rgba(${tr},${tg},${tb},${ta})`; c.fillRect(0, 0, this.vw, this.vh); c.restore(); }
+    this.weather.drawScreen(c, this.vw, this.vh);
     // vignette
     const g2 = c.createRadialGradient(this.vw / 2, this.vh / 2, Math.min(this.vw, this.vh) * 0.45, this.vw / 2, this.vh / 2, Math.max(this.vw, this.vh) * 0.75); g2.addColorStop(0, "rgba(20,14,28,0)"); g2.addColorStop(1, "rgba(20,14,28,0.32)"); c.fillStyle = g2; c.fillRect(0, 0, this.vw, this.vh);
     this.grind.drawPressure?.(c, this);   // Pressure: screen-space pass over the WORLD only (the HUD is DOM above this canvas)
@@ -371,6 +375,7 @@ export class GameEngine {
   _applyWorld(world, areaId, side, opts = {}) {
     const p = this.player, T = world.tile; this.world = world; this.areaId = areaId; this.markers = []; this.selected = null; this.ghost = null; this.parts = []; this.cartRect = null; this._propTile = null; this._facBlocked = null;
     this.grind.clearMobs(); this.refreshFacilities(); this._placeNpcs(world);
+    this.weather.reset(world.test?.weather || "clear");   // every area starts clear; the test map pins its own preset (V20-TEST-02)
     let pos = opts.pos; if (opts.spot === "homeDoor" && world.home) pos = { x: world.home.x, y: world.home.y + 46 };
     if (!pos) { const en = world.entries?.[side] || world.entries?.s || world.spawn; pos = { x: (en.c + 0.5) * T, y: (en.r + 0.5) * T }; }
     p.x = pos.x; p.y = pos.y; p.path = []; p.moving = false; p.dir = side === "n" ? "S" : side === "s" ? "N" : side === "e" ? "W" : side === "w" ? "E" : p.dir;

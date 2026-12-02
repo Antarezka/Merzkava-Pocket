@@ -6,7 +6,9 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const hh = (a, b, s = 0) => { let x = (Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263) + Math.imul(s | 0, 2147483647)) | 0; x = Math.imul(x ^ (x >>> 13), 1274126177); return ((x ^ (x >>> 16)) >>> 0) / 4294967295; };
 
 /** travelling gust: -1..1, moves across the map like real wind (not the same phase everywhere) */
-export const windAt = (x, y, t) => 0.5 * Math.sin(t * 0.9 - x * 0.006 + y * 0.0025) + 0.32 * Math.sin(t * 1.9 - x * 0.013 + 1.7) + 0.18 * Math.sin(t * 3.4 + x * 0.021);
+/** wind STATE (V20-TEST-02): k = strength (1 = the original breeze every map used; <1 calm, >1 strong), bias = steady push in the gust direction (grows with k).  Eased by weather.js; k = 1 / bias = 0 reproduces the old motion exactly */
+export const WIND = { k: 1, bias: 0 };
+export const windAt = (x, y, t) => WIND.k * (0.5 * Math.sin(t * 0.9 - x * 0.006 + y * 0.0025) + 0.32 * Math.sin(t * 1.9 - x * 0.013 + 1.7) + 0.18 * Math.sin(t * 3.4 + x * 0.021)) + WIND.bias;
 
 /** sway profile by sprite name: a = sway of the top as a fraction of the sprite height, n = bend strips, r = leaf rustle */
 export function swayOf(name = "") {
@@ -40,7 +42,8 @@ function strips(c, img, w, h, n, off) {
 }
 function swayFn(pr, time, kick = 0, shake = 0) {
   const sw = pr.sway, f = pr.flip ? -1 : 1, A = sw.a * pr.h, ph = pr.ph || 0, wd = windAt(pr.x, pr.y, time + ph * 0.15), lean = 0.3 + 0.7 * wd;
-  return (t) => f * A * (lean * Math.pow(t, 1.7) + 0.12 * sw.r * Math.sin(time * 3.3 + ph + t * 5) * Math.pow(t, 2.5) + 1.6 * kick * Math.pow(t, 1.3) + 0.9 * shake * Math.sin(time * 32) * t * t);
+  const wk = WIND.k, rr = 0.12 * sw.r * (0.6 + 0.4 * wk), rf = 3.3 * (0.8 + 0.2 * wk);   // strong wind: crowns / branches / foliage rustle harder and faster
+  return (t) => f * A * (lean * Math.pow(t, 1.7) + rr * Math.sin(time * rf + ph + t * 5) * Math.pow(t, 2.5) + 1.6 * kick * Math.pow(t, 1.3) + 0.9 * shake * Math.sin(time * 32) * t * t);
 }
 
 /** a prop: swaying if it has a sway profile (trees bend from the root, bushes and grass lean away from the hero) */
@@ -82,12 +85,12 @@ export function drawSilShadow(c, img, x, y, w, h, sun, len = 0.5) {
 // ------------------------------------------------------------------ meadow grass
 export function drawGrass(c, world, time, view) {
   const T = world.tile, g = world.grass; if (!g) return; const cols = world.cols, rows = world.rows, c0 = Math.max(0, Math.floor(view.x0 / T)), c1 = Math.min(cols - 1, Math.floor(view.x1 / T)), r0 = Math.max(0, Math.floor(view.y0 / T)), r1 = Math.min(rows - 1, Math.floor(view.y1 / T) + 1);
-  const paths = {};
-  c.save(); c.lineCap = "round"; c.lineWidth = 1.7; c.globalAlpha = 0.62;
+  const paths = {}, gh = world.grassH || 1;   // grassH: taller blades that bend further (V20-TEST-02 forest map); 1 = every other map, unchanged
+  c.save(); c.lineCap = "round"; c.lineWidth = 1.7 * (0.7 + 0.3 * gh); c.globalAlpha = 0.62;
   for (let r = r0; r <= r1; r++) for (let cc = c0; cc <= c1; cc++) {
     const spec = g[world.tiles[r * cols + cc]]; if (!spec) continue;
     for (let i = 0; i < spec[2]; i++) {
-      const px = (cc + hh(cc, r, i * 7 + 1)) * T, py = (r + hh(cc, r, i * 7 + 2)) * T, h = 9 + hh(cc, r, i * 7 + 3) * 8, wd = windAt(px, py, time), lean = (0.3 + 0.7 * wd) * 6.5, col = spec[hh(cc, r, i * 7 + 4) < 0.5 ? 0 : 1];
+      const px = (cc + hh(cc, r, i * 7 + 1)) * T, py = (r + hh(cc, r, i * 7 + 2)) * T, h = (9 + hh(cc, r, i * 7 + 3) * 8) * gh, wd = windAt(px, py, time), lean = (0.3 + 0.7 * wd) * 6.5 * (0.6 + 0.4 * gh), col = spec[hh(cc, r, i * 7 + 4) < 0.5 ? 0 : 1];
       const p = paths[col] || (paths[col] = new Path2D());
       for (let b = -1; b <= 1; b++) { const bx = px + b * 3.2, tip = bx + b * 3 + lean * (0.8 + 0.2 * b) + Math.sin(time * 2.6 + px * 0.2 + b) * 0.8; p.moveTo(bx, py); p.quadraticCurveTo(bx + b * 1.5 + lean * 0.35, py - h * 0.55, tip, py - h + Math.abs(b) * 2); }
     }
@@ -172,10 +175,10 @@ export function drawTreeLeaves(c, world, time, view, isHidden) {
 // ------------------------------------------------------------------ drifting fog / cloud shadows (soft blobs in world space)
 const blobGrad = new Map();
 function blobFor(c, rgb) { let g = blobGrad.get(rgb); if (!g) { g = c.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, `rgba(${rgb},1)`); g.addColorStop(0.55, `rgba(${rgb},.55)`); g.addColorStop(1, `rgba(${rgb},0)`); blobGrad.set(rgb, g); } return g; }
-export function drawBlobs(c, world, time, view, { n = 12, rgb = "235,240,245", a = 0.22, speed = 8, rx = 340, ry = 150, seed = 1, wob = 30 } = {}) {
+export function drawBlobs(c, world, time, view, { n = 12, rgb = "235,240,245", a = 0.22, speed = 8, rx = 340, ry = 150, seed = 1, wob = 30, place = null } = {}) {
   const WW = world.width, WH = world.height; c.save(); c.fillStyle = blobFor(c, rgb);
   for (let i = 0; i < n; i++) {
-    const sx = rx * (0.7 + hh(i, seed, 1) * 0.7), sy = ry * (0.7 + hh(i, seed, 2) * 0.7), x = (hh(i, seed, 3) * (WW + sx * 2) + time * speed * (0.6 + hh(i, seed, 4) * 0.8)) % (WW + sx * 2) - sx, y = hh(i, seed, 5) * WH + Math.sin(time * 0.12 + i) * wob;
+    const sx = rx * (0.7 + hh(i, seed, 1) * 0.7), sy = ry * (0.7 + hh(i, seed, 2) * 0.7), x = (hh(i, seed, 3) * (WW + sx * 2) + time * speed * (0.6 + hh(i, seed, 4) * 0.8)) % (WW + sx * 2) - sx, y = place ? place(x, i, sy) : hh(i, seed, 5) * WH + Math.sin(time * 0.12 + i) * wob;   // place(x, i, sy): optional layout (e.g. mist hugging a river)
     if (x + sx < view.x0 || x - sx > view.x1 || y + sy < view.y0 || y - sy > view.y1) continue; c.globalAlpha = a * (0.65 + 0.35 * Math.sin(time * 0.25 + i * 2.1)); c.save(); c.translate(x, y); c.scale(sx, sy); c.fillRect(-1, -1, 2, 2); c.restore();
   }
   c.restore();

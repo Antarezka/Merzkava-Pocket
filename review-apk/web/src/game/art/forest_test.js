@@ -155,11 +155,11 @@ export function buildForestTestWorld(sprites, o = {}) {
   let open = 0, pockets = 0; const pocketTiles = []; for (let i = 0; i < cols * rows; i++) if (!blocked[i]) { open++; if (!seen[i]) { pockets++; pocketTiles.push([i % cols, (i / cols) | 0]); } }
   for (const [pc, pr] of pocketTiles) blocked[at(pc, pr)] = 1;   // walkable fringe tiles sealed inside the forest wall (not reachable from any landmark): blocked so nothing can spawn or be stranded there; counted in the report
   const stat = { tiles: cols * rows, open: open - pockets, reachable: q.length, sealedPockets: pockets, landmarks: LAND, ramps: RAMPS.map((R) => R.id), props: props.length, trees: treeProps.length, cliffTiles: cliff.reduce((a, b) => a + b, 0), spriteKinds: used.size, recolourVariants: [...used].filter((n) => /filter|brightness|hue/.test(n)).length, missing: [...missing], groves: GROVES.map((g) => ({ id: g.id, family: g.fam, ways: [...new Set(g.ways)], trees: treeProps.filter((p) => p.grove === g.id).length })), byTerrain: Object.fromEntries([...new Set(tiles)].map((t) => [t, tiles.reduce((a, b) => a + (b === t ? 1 : 0), 0)])) };
-  const col2 = (h) => lite(h), grass = { [T.GRASS]: [col2(col[0]), colb[0], 3], [T.MEADOW]: [col2(col[1]), colb[1], 3], [T.FOREST]: [col2(col[10]), colb[10], 2], [T.BANK]: [col2(col[6]), colb[6], 1] };
+  const col2 = (h) => lite(h), grass = { [T.GRASS]: [col2(col[0]), colb[0], 5], [T.MEADOW]: [col2(col[1]), colb[1], 5], [T.FOREST]: [col2(col[10]), colb[10], 3], [T.BANK]: [col2(col[6]), colb[6], 2] };   // denser + taller blades (grassH) that bend with the wind
   return {
     areaId: FOREST_ID, zone: null, biome: "forest_test", mood: "Benchmark forest", noMobs: false, cols, rows, tile, width: W, height: H, ground, water: bakeWater(tiles, FOREST_DIM, { types: { water: T.WATER, shallow: T.SHALLOW, pond: T.POND }, seed: 4, look: "clear" }), tiles, blocked, props, home: null, claim: null, exits, entries, spawn: entries.s, fishSpots: [],
-    terrainAt: (c, r) => tt(c, r), lilies, grass, flow: [1, 0.18], waterTypes: [T.WATER, T.SHALLOW, T.POND], waterHi: "235,248,245",
+    terrainAt: (c, r) => tt(c, r), lilies, grass, grassH: 2.1, flow: [1, 0.18], waterTypes: [T.WATER, T.SHALLOW, T.POND], waterHi: "235,248,245",
     amb: { mode: "leaf", leaves: ["#d9772b", "#c2501f", "#e8a44a", "#7f8c45", "#a3283a"], count: 22, shadow: 0.55, fog: 0, fogRgb: "255,230,210", tone: [40, 30, 16, 0.06] }, roadC: () => 16,
-    elev, ramp, cliff, test: { id: "forest", name: "Forest Performance Test Map", dev: true, seed, report: stat, ford: FORD, river: rc, spawnRegions: [{ c0: 3, r0: 30, c1: 29, r1: 44 }, { c0: 3, r0: 18, c1: 29, r1: 24 }], arena: { c: 16, r: 40 } },
+    elev, ramp, cliff, test: { id: "forest", name: "Forest Performance Test Map", dev: true, seed, report: stat, ford: FORD, river: rc, weather: "day", hour: 10.5, spawnRegions: [{ c0: 3, r0: 30, c1: 29, r1: 44 }, { c0: 3, r0: 18, c1: 29, r1: 24 }], arena: { c: 16, r: 40 } },
   };
 }
