@@ -1,0 +1,165 @@
+// Forest Performance Test Map (V20-TEST-01) - a development / benchmark area in the REAL area pipeline (loader.areas.get("dev_forest")).
+// NOT MAP-02, NOT a production territory.  Same top-down painterly style as every other map (no isometric art): procedural ground bake + the existing world sprites.
+//   - elevation: per-tile height 0..3 (hollow / base / terrace / ridge), cliff tiles (blocked, painted rock faces on the ground bake), ramps (walkable slopes), banks, a sunken glade with a pond
+//   - river: T.WATER / T.SHALLOW tiles -> art/water.js bakeWater (animated by A.drawWater) with a ford + stepping stones
+//   - colour-family groves (orange-red, olive green, crimson-plum-pink, gold-amber, plum-violet, deep green), each several related shades (sprite ways + a few recolour variants)
+//   - a reachability check (BFS from the entry) over the final blocked grid -> world.test.report
+// The map is a reference implementation of the 32 x 48 benchmark world; the larger (>= 4x area) benchmark world is a separate task (V20-TEST-04).
+import { createCanvas, mulberry32, fbm, TAU } from "./paint.js";
+import { bakeWater } from "./water.js";
+import { T, rgb, bakeGround, heightFor, WEED_PLANTS, FLOWER_PLANTS, REED_PLANTS } from "./world.js";
+import { swayOf } from "./animate.js";
+import { exitsOf, AREA_NAMES } from "../data/areas.js";
+import { recolour } from "./zones.js";
+
+export const FOREST_ID = "dev_forest";
+export const FOREST_DIM = { cols: 32, rows: 48, tile: 64 };
+const dk = (h, k) => { const [r, g, b] = rgb(h); const m = (v) => Math.round(v * k).toString(16).padStart(2, "0"); return `#${m(r)}${m(g)}${m(b)}`; };
+const lite = (h) => { const [r, g, b] = rgb(h); const m = (v) => Math.min(255, Math.round(v + (255 - v) * 0.22)); return `rgb(${m(r)},${m(g)},${m(b)})`; };
+const PAL = ["#7d8f4a", "#a89b55", "#a7835a", "#6d5441", "#3f7f8f", "#86b6aa", "#a69a66", "#4c8c8c", "#bda27a", "#c4a67c", "#4d6838"];   // indexed by T.*
+
+/** colour-family groves: weight field (ellipse) + tree ways/shapes + understory + ground-litter colours.  `fam` = the colour family the owner asked for (related shades) */
+const GROVES = [
+  { id: "ember", fam: "orange-red", cx: 9, cy: 12.5, rx: 7.8, ry: 4.4, dens: 0.5, ways: ["orange_dark", "orange_light", "rust", "gold", "crimson", "peach"], shapes: ["tree_round", "tree_round", "tree_blossom", "tree_bonsai"], under: ["bush_orange", "bush_flower_a", "leaf_pile", "@flower"], litter: ["#d9772b", "#c2501f", "#e8a44a", "#a8321f", "#e07a6a"] },
+  { id: "pine", fam: "olive-green", cx: 23, cy: 12, rx: 6.6, ry: 4.6, dens: 0.5, ways: ["olive"], shapes: ["tree_pine", "tree_dark", "tree_pine"], under: ["bush_a", "bush_b", "mushroom_brown", "@weed"], litter: ["#6d7a3a", "#59682f", "#7f8c45", "#8a8f4a"] },
+  { id: "crimson", fam: "crimson-plum-pink", cx: 8, cy: 22, rx: 5.8, ry: 3.2, dens: 0.5, ways: ["crimson", "plum", "peach", "rust"], shapes: ["tree_willow", "tree_round", "tree_blossom"], under: ["bush_flower_a", "bush_flower_b", "@flower"], litter: ["#a3283a", "#7e3a6c", "#d98aa0", "#c25068"] },
+  { id: "gold", fam: "gold-amber", cx: 24.5, cy: 21.5, rx: 5.8, ry: 3.2, dens: 0.5, ways: ["gold", "orange_light", "orange_dark", "rust"], shapes: ["tree_round", "tree_bonsai", "tree_blossom"], under: ["bush_orange", "leaf_pile", "@weed"], litter: ["#e0b23a", "#d98a2b", "#f0cf6a", "#c98a2a"] },
+  { id: "plum", fam: "plum-violet", cx: 22.5, cy: 44, rx: 6, ry: 3.2, dens: 0.46, ways: ["plum", "crimson", "peach"], shapes: ["tree_blossom", "tree_dark", "tree_round"], under: ["bush_flower_b", "mushroom_red", "@flower"], litter: ["#7e3a6c", "#9a5a8a", "#b8708f"] },
+  { id: "deep", fam: "deep-green", cx: 7.5, cy: 42.5, rx: 6, ry: 3.4, dens: 0.5, ways: ["olive", "olive", "plum"], shapes: ["tree_dark", "tree_pine", "tree_willow"], under: ["bush_a", "mushroom_big", "mushroom_brown", "@weed"], litter: ["#4f6a3a", "#3f5a35", "#5d7a45"] },
+  { id: "mesa", fam: "autumn mix", cx: 25.2, cy: 38, rx: 3.6, ry: 3.4, dens: 0.4, ways: ["rust", "gold", "olive", "orange_dark"], shapes: ["tree_bonsai", "tree_round"], under: ["bush_orange", "@flower", "@weed"], litter: ["#c2701f", "#d9a43a", "#7f8c45"] },
+  { id: "willow", fam: "riverside gold-orange", river: true, dens: 0.5, ways: ["gold", "orange_light", "peach"], shapes: ["tree_willow", "tree_willow", "tree_round"], under: ["@reed", "@weed", "bush_b"], litter: ["#d9b24a", "#e8a44a", "#e0b080"] },
+];
+/** a few extra shades per sprite (recolour is memory-costly: ~1 MB per variant, so only these) */
+const VARIANTS = {
+  tree_pine_olive: ["brightness(.78) saturate(1.2)", "hue-rotate(-16deg) brightness(1.08)"], tree_dark_olive: ["hue-rotate(14deg) brightness(.85)"],
+  tree_round_orange_light: ["hue-rotate(-12deg) saturate(1.2)"], tree_round_gold: ["hue-rotate(-14deg) brightness(.95)"], tree_blossom_peach: ["hue-rotate(-18deg) saturate(1.2)"],
+  tree_willow_crimson: ["brightness(.8) saturate(1.2)"], tree_round_plum: ["hue-rotate(16deg) brightness(.9)"],
+};
+
+export function buildForestTestWorld(sprites, o = {}) {
+  const { cols, rows, tile } = FOREST_DIM, W = cols * tile, H = rows * tile, seed = o.seed || 2026;
+  const rnd = mulberry32(seed * 977 + 13), prnd = mulberry32(seed * 31 + 5), at = (c, r) => r * cols + c, inb = (c, r) => c >= 0 && r >= 0 && c < cols && r < rows;
+  const tiles = new Uint8Array(cols * rows).fill(T.GRASS), blocked = new Uint8Array(cols * rows), elev = new Uint8Array(cols * rows).fill(1), ramp = new Uint8Array(cols * rows), cliff = new Uint8Array(cols * rows), resv = new Uint8Array(cols * rows), occ = new Uint8Array(cols * rows), props = [];
+  const nz = (c, r, s = 0.3, sd = 11) => fbm(c * s, r * s, sd, 3), pick = (a) => a[Math.floor(rnd() * a.length)], ppick = (a) => a[Math.floor(prnd() * a.length)];
+  // ---- landforms (tile units, cell centre = c + .5)
+  const ridge = (x, y) => ((x - 16) / 12.5) ** 2 + ((y - 6.4) / 3.9) ** 2 < 1, yRidge = (x) => 6.4 + 3.9 * Math.sqrt(Math.max(0, 1 - ((x - 16) / 12.5) ** 2));
+  const tb = (x) => 17.4 + 1.5 * Math.sin(x * 0.27 + 1.9) + 0.8 * Math.sin(x * 0.7 + 0.5);                    // terrace-2 / base boundary (row)
+  const mesa = (x, y) => ((x - 25.2) / 4.4) ** 2 + ((y - 38) / 3.8) ** 2 < 1, hollow = (x, y) => ((x - 6.4) / 4.3) ** 2 + ((y - 38.5) / 3.5) ** 2 < 1;
+  const rc = (x) => 27.6 + 1.7 * Math.sin(x * 0.38 + 0.7) + 0.75 * Math.sin(x * 0.9);                       // river centre row
+  const FORD = [14, 18], POND = { x: 6.4, y: 38.5, rx: 1.9, ry: 1.4 };
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const x = c + 0.5, y = r + 0.5; let t = nz(c, r) > 0.58 ? T.MEADOW : T.GRASS, e = 1;
+    if (ridge(x, y)) e = 3; else if (y < tb(x)) e = 2; else if (mesa(x, y)) e = 2; else if (hollow(x, y)) e = 0;
+    elev[at(c, r)] = e; if (e === 3 && nz(c, r, 0.35, 70) > 0.5) t = T.DIRT; if (e === 2 && nz(c, r, 0.3, 80) > 0.74) t = T.DIRT;
+    const edge = 1 + Math.floor(nz(c, r, 0.5, 40) * 2.2), top = 2 + Math.floor(nz(c, r, 0.5, 60) * 2);
+    if (c <= edge || c >= cols - 1 - edge || r <= top || (r >= rows - 2 && Math.abs(x - 16) > 3.4)) t = T.FOREST;
+    tiles[at(c, r)] = t;
+  }
+  // river (+ ford, banks) and the glade pond
+  for (let r = 4; r < rows - 4; r++) for (let c = 0; c < cols; c++) { const x = c + 0.5, d = Math.abs(r + 0.5 - rc(x)); if (d < 1.3) tiles[at(c, r)] = c >= FORD[0] && c <= FORD[1] ? T.SHALLOW : T.WATER; else if (d < 2.0) tiles[at(c, r)] = T.SHALLOW; else if (d < 2.9 && tiles[at(c, r)] !== T.FOREST) tiles[at(c, r)] = T.BANK; }
+  for (let r = 33; r < 44; r++) for (let c = 1; c < 13; c++) { const d = Math.hypot((c + 0.5 - POND.x) / POND.rx, (r + 0.5 - POND.y) / POND.ry); if (d < 0.7) tiles[at(c, r)] = T.POND; else if (d < 1.05) tiles[at(c, r)] = T.BANK; else if (d < 1.7 && elev[at(c, r)] === 0) tiles[at(c, r)] = T.MUD; }
+  const isWet = (t) => t === T.WATER || t === T.POND || t === T.SHALLOW, land = (i) => !isWet(tiles[i]) && tiles[i] !== T.FOREST;
+  // ---- ramps (walkable slopes through each step) and the trail network (kept free of blocking props)
+  const rampOf = (c0, r0, c1, r1) => { const R = { c0, r0, c1, r1 }; for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (inb(c, r)) ramp[at(c, r)] = 1; return R; };
+  const RAMPS = [
+    { id: "B-west", dir: "v", ...rampOf(13, Math.floor(tb(14.5)) - 2, 15, Math.floor(tb(14.5)) + 2) }, { id: "B-east", dir: "v", ...rampOf(26, Math.floor(tb(27.5)) - 2, 28, Math.floor(tb(27.5)) + 2) },
+    { id: "A-west", dir: "v", ...rampOf(7, Math.floor(yRidge(8.5)) - 2, 9, Math.floor(yRidge(8.5)) + 2) }, { id: "A-east", dir: "v", ...rampOf(21, Math.floor(yRidge(22.5)) - 2, 23, Math.floor(yRidge(22.5)) + 2) },
+    { id: "mesa", dir: "h", ...rampOf(19, 37, 22, 39) }, { id: "hollow", dir: "h", ...rampOf(9, 38, 12, 40) },
+  ];
+  const TRAIL = [[[16, 46], [16, 38], [16, 31], [16, 27.5], [15, 22], [14, 17], [14, 12.5], [18, 11.5], [22, 10], [22, 7], [16, 5.5]], [[16, 37], [20, 38], [24, 38]], [[16, 38], [11, 39], [8, 39.5]], [[14, 13], [8, 12]], [[22, 11], [26, 18], [27, 21]]];
+  const seg = (ax, ay, bx, by, px, py) => { const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy || 1, k = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L)); return Math.hypot(px - ax - dx * k, py - ay - dy * k); };
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const x = c + 0.5, y = r + 0.5; let dm = 9; for (const P of TRAIL) for (let i = 0; i + 1 < P.length; i++) dm = Math.min(dm, seg(P[i][0], P[i][1], P[i + 1][0], P[i + 1][1], x, y)); const i = at(c, r);
+    if (dm < 2.2) resv[i] = 1; if (dm < 0.9 && !isWet(tiles[i]) && tiles[i] !== T.FOREST && tiles[i] !== T.BANK) tiles[i] = (r >= rows - 4 && Math.abs(x - 16) < 2.6) ? T.ROAD : T.DIRT; }
+  for (const R of RAMPS) for (let r = R.r0 - 1; r <= R.r1 + 1; r++) for (let c = R.c0 - 1; c <= R.c1 + 1; c++) if (inb(c, r)) resv[at(c, r)] = 1;
+  for (let i = 0; i < cols * rows; i++) if (ramp[i] && !isWet(tiles[i]) && tiles[i] !== T.FOREST && tiles[i] !== T.ROAD) tiles[i] = T.DIRT;   // a ramp is a worn dirt slope
+  for (let r = rows - 4; r < rows; r++) for (let c = 13; c <= 19; c++) { tiles[at(c, r)] = T.ROAD; resv[at(c, r)] = 1; }
+  // ---- cliffs: a higher land tile with a lower land neighbour (8-neighbourhood, so nothing slips through a corner) that is not inside a ramp; the tile itself becomes the (blocked) rock face
+  const N8 = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
+  for (let r = 1; r < rows - 1; r++) for (let c = 1; c < cols - 1; c++) { const i = at(c, r); if (!land(i) || ramp[i]) continue;
+    for (const [dx, dy] of N8) { const j = at(c + dx, r + dy); if (land(j) && !ramp[j] && elev[j] < elev[i]) { cliff[i] = 1; break; } } }
+  for (let i = 0; i < cols * rows; i++) if (cliff[i] && tiles[i] !== T.ROAD) { if (tiles[i] !== T.DIRT) tiles[i] = T.DIRT; }
+  for (let i = 0; i < cols * rows; i++) { const t = tiles[i]; if (t === T.WATER || t === T.POND || t === T.FOREST || cliff[i]) blocked[i] = 1; }
+  // ---- props
+  let uid = 90000; const used = new Set(), missing = new Set(), bySprite = {};
+  const spr = (name, variant) => { const img = sprites[name]; if (!img) { missing.add(name); return null; } return variant ? recolour(img, variant, name) : img; };
+  const add = (name, x, y, op = {}) => {
+    const img = spr(name, op.variant); if (!img) return null; const h = (op.h || heightFor(name)) * (op.s || 1), w = img.width * h / img.height, c = Math.floor(x / tile), r = Math.floor(y / tile);
+    const p = { uid: uid++, kind: op.kind || "deco", variant: op.vname || name, name, x, y, w, h, sprite: img, c, r, blocking: !!op.blocking, node: null, removable: false, flip: !!op.flip, sway: swayOf(name), ph: ((uid * 2654435761) >>> 0) / 4294967295 * TAU, grove: op.grove || null };
+    props.push(p); used.add(name + (op.variant || "")); bySprite[name] = (bySprite[name] || 0) + 1; if (p.blocking && inb(c, r)) { blocked[at(c, r)] = 1; occ[at(c, r)] = 1; } return p;
+  };
+  const gw = (g, x, y) => g.river ? (() => { const d = Math.abs(y - rc(x)); return d > 2.9 && d < 5.6 && !(x > FORD[0] - 1 && x < FORD[1] + 2) ? 1 - (d - 2.9) / 2.7 : 0; })() : Math.max(0, 1 - Math.sqrt(((x - g.cx) / g.rx) ** 2 + ((y - g.cy) / g.ry) ** 2));
+  const groveAt = (x, y) => { let best = null, bw = 0; for (const g of GROVES) { const w = gw(g, x, y); if (w > bw) { bw = w; best = g; } } return [best, bw]; };
+  const nearest = (x, y) => { let best = GROVES[0], bd = 1e9; for (const g of GROVES) { const d = g.river ? Math.abs(y - rc(x)) : Math.hypot((x - g.cx) / g.rx, (y - g.cy) / g.ry); if (d < bd) { bd = d; best = g; } } return best; };
+  const tree = (x, y, g, big = 1) => {
+    const shape = pick(g.shapes), way = pick(g.ways), name = `${shape}_${way}`, vs = VARIANTS[name], variant = vs && rnd() < 0.55 ? pick(vs) : null;
+    return add(sprites[name] ? name : `tree_round_${way}`, x, y, { kind: "tree", s: big * (0.82 + rnd() * 0.42), flip: rnd() < 0.5, blocking: true, variant, grove: g.id });
+  };
+  const tt = (c, r) => (inb(c, r) ? tiles[at(c, r)] : -1), dry = (c, r) => { const t = tt(c, r); return t >= 0 && !isWet(t) && t !== T.FOREST && t !== T.BANK && !cliff[at(c, r)]; };
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {   // trees: forest wall + grove fields (non-repetitive: density x noise, jittered, neighbour-thinned)
+    const i = at(c, r), x = c + 0.5, y = r + 0.5, px = (c + 0.2 + rnd() * 0.6) * tile, py = (r + 0.6 + rnd() * 0.3) * tile;
+    if (tiles[i] === T.FOREST) { if (r < rows - 1 && rnd() < 0.9) tree(px, py, nearest(x, y), 1.12); continue; }
+    if (!dry(c, r) || resv[i] || ramp[i] || r < 4 || r > rows - 5 || c < 2 || c > cols - 3) continue;
+    const [g, w] = groveAt(x, y); const p = (g ? g.dens * Math.pow(w, 0.7) * (0.55 + 0.9 * nz(c, r, 0.4, 33)) : 0) + 0.035; if (rnd() >= p) continue;
+    let near = 0; for (const [dx, dy] of N8) if (inb(c + dx, r + dy) && occ[at(c + dx, r + dy)]) near++; if (near > 3 || (near > 1 && rnd() < 0.5)) continue;
+    tree(px, py, g || nearest(x, y), 1);
+  }
+  const treeProps = props.filter((p) => p.kind === "tree");
+  // understory + ground cover per grove: bushes, grass-like plants, flowers, mushrooms, leaf piles
+  const under = (tok) => tok === "@flower" ? pick(FLOWER_PLANTS) : tok === "@weed" ? pick(WEED_PLANTS) : tok === "@reed" ? pick(REED_PLANTS) : tok;
+  for (let r = 4; r < rows - 3; r++) for (let c = 2; c < cols - 2; c++) {
+    const i = at(c, r); if (!dry(c, r) || resv[i] || occ[i]) continue; const x = c + 0.5, y = r + 0.5, [g, w] = groveAt(x, y), ox = (c + 0.2 + rnd() * 0.6) * tile, oy = (r + 0.55 + rnd() * 0.4) * tile, q = rnd(), t = tiles[i];
+    const nearCliff = N8.some(([dx, dy]) => inb(c + dx, r + dy) && cliff[at(c + dx, r + dy)]);
+    if (nearCliff && q < 0.2) { add(pick(["rock_big_moss", "rock_cluster", "rock_tall", "rock_m1", "rock_m2"]), ox, oy, { kind: "boulder", blocking: !resv[i], grove: "cliff" }); continue; }
+    if (g && w > 0.05) { const k = 0.2 + 0.5 * w; if (q < 0.16 * k + 0.05) add(under(pick(g.under)), ox, oy, { kind: "herb", grove: g.id }); else if (q < 0.2 * k + 0.1) add(pick(["rock_s1", "rock_s2", "pebble_big", "plant_16"]), ox, oy, { kind: "deco", grove: g.id }); else if (q < 0.5 * k + 0.12 && w > 0.3) add(under(pick(["@flower", "@weed", "leaf_pile", "mushroom_red"])), ox, oy, { kind: "herb", grove: g.id }); }
+    else if (q < 0.08) add(pick(["@weed", "@weed", "@flower"].map(under)), ox, oy, { kind: "weed" });
+    if (t === T.MUD && q > 0.9) add(pick(REED_PLANTS), ox, oy, { kind: "reed" });
+  }
+  for (const tp of treeProps) { if (tp.name.indexOf("tree_") !== 0 || rnd() > 0.34) continue; const a = rnd() * TAU, d = 34 + rnd() * 36, x = tp.x + Math.cos(a) * d, y = tp.y + Math.sin(a) * d * 0.6, c = Math.floor(x / tile), r = Math.floor(y / tile);
+    if (!dry(c, r) || resv[at(c, r)] || occ[at(c, r)]) continue; const k = rnd(); if (k < 0.45) add(pick(["log", "log_hollow", "branch_dead", "sticks"]), x, y, { kind: "log", flip: rnd() < 0.5, grove: tp.grove }); else if (k < 0.7) add("stump", x, y, { kind: "stump", blocking: true, grove: tp.grove }); else add("leaf_pile", x, y, { kind: "deco", grove: tp.grove }); }
+  for (let c = 0; c < cols; c++) { const y = rc(c + 0.5) * tile + (rnd() - 0.5) * 18; if (rnd() < 0.5) add(pick(["rock_s1", "rock_s2", "rock_flat", "pebble_big"]), (c + rnd()) * tile, y, { kind: "river_rock" }); }
+  for (let c = FORD[0]; c <= FORD[1]; c++) if (c % 2 === 0) add(pick(["rock_flat", "rock_s1", "pebble_big"]), (c + 0.5) * tile, (rc(c + 0.5) + (c % 4 === 0 ? 0.55 : -0.55)) * tile, { kind: "stepping_stone" });   // the stepping stones beside the ford
+  // ---- exits / entries (south = back to the Village; the test map is a dead end otherwise) and the animated-environment data
+  const ex = exitsOf(FOREST_ID), exits = []; if (ex.south) exits.push({ id: "south", side: "s", to: ex.south, label: AREA_NAMES[ex.south], c0: 14, r0: rows - 1, c1: 18, r1: rows - 1 });
+  for (const e of exits) for (let r = e.r0; r <= e.r1; r++) for (let c = e.c0; c <= e.c1; c++) blocked[at(c, r)] = 0;
+  const entries = { s: { c: 16, r: rows - 4 }, n: { c: 16, r: 6 }, e: { c: cols - 4, r: 22 }, w: { c: 3, r: 22 } };
+  const lilies = []; for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) if (tt(c, r) === T.POND && tt(c - 1, r) === T.POND && tt(c, r - 1) === T.POND && rnd() < 0.5) lilies.push({ x: (c + 0.5) * tile, y: (r + 0.5) * tile, r: 10 + rnd() * 6, flower: rnd() < 0.25, ph: rnd() * 6, rot: rnd() * 6 });
+  // ---- ground bake + relief overlay (height tint, grove litter, roots, ramps, cliff faces + foot shadows)
+  const col = PAL, colb = col.map((h) => dk(h, 0.85)), ground = bakeGround(tiles, { dim: FOREST_DIM, col, colb, seed: 5 }), g2 = ground.getContext("2d");
+  { const tc = createCanvas(cols, rows), tx = tc.getContext("2d"), im = tx.createImageData(cols, rows);   // soft height tint: hollow cool-dark, terrace warm-light, ridge lighter
+    for (let i = 0; i < cols * rows; i++) { const e = elev[i], k = i * 4, [R, G, B, A] = e === 0 ? [30, 52, 80, 40] : e === 2 ? [255, 238, 196, 22] : e === 3 ? [255, 246, 220, 40] : [0, 0, 0, 0]; im.data[k] = R; im.data[k + 1] = G; im.data[k + 2] = B; im.data[k + 3] = A; }
+    tx.putImageData(im, 0, 0); g2.save(); g2.imageSmoothingEnabled = true; g2.imageSmoothingQuality = "high"; g2.drawImage(tc, 0, 0, W, H); g2.restore(); }
+  for (const g of GROVES) { const n = g.river ? 46 : 38; for (let k = 0; k < n; k++) {   // fallen-leaf litter in the grove's own colour family
+    let x, y, tries = 0; do { const a = prnd() * TAU, d = Math.sqrt(prnd()); x = g.river ? prnd() * cols : g.cx + Math.cos(a) * g.rx * d; y = g.river ? rc(x) + (prnd() < 0.5 ? -1 : 1) * (3 + prnd() * 2.2) : g.cy + Math.sin(a) * g.ry * d; } while (!dry(Math.floor(x), Math.floor(y)) && ++tries < 6);
+    const px = x * tile, py = y * tile, rad = 34 + prnd() * 56, c0 = ppick(g.litter), gr = g2.createRadialGradient(px, py, 0, px, py, rad); gr.addColorStop(0, c0 + "55"); gr.addColorStop(1, c0 + "00"); g2.fillStyle = gr; g2.fillRect(px - rad, py - rad, rad * 2, rad * 2);
+    for (let m = 0; m < 7; m++) { g2.save(); g2.translate(px + (prnd() - 0.5) * rad * 1.5, py + (prnd() - 0.5) * rad * 1.1); g2.rotate(prnd() * TAU); g2.fillStyle = ppick(g.litter) + "99"; g2.beginPath(); g2.ellipse(0, 0, 5 + prnd() * 3, 2.4 + prnd() * 1.4, 0, 0, TAU); g2.fill(); g2.restore(); } } }
+  g2.lineCap = "round"; for (const tp of treeProps) { if (tp.name.indexOf("tree_") !== 0 || tp.h < 120) continue; const n = 3 + Math.floor(prnd() * 3), base = prnd() * TAU;   // roots (no root sprite exists): baked strokes radiating from the trunk base
+    for (let k = 0; k < n; k++) { const a = base + k * TAU / n + (prnd() - 0.5) * 0.5, L = 22 + prnd() * 26; g2.strokeStyle = "rgba(58,40,26,.5)"; g2.lineWidth = 5 + prnd() * 3; g2.beginPath(); g2.moveTo(tp.x, tp.y - 2); g2.quadraticCurveTo(tp.x + Math.cos(a) * L * 0.5 + (prnd() - 0.5) * 8, tp.y + Math.sin(a) * L * 0.3 + 3, tp.x + Math.cos(a) * L, tp.y + Math.sin(a) * L * 0.55); g2.stroke(); g2.strokeStyle = "rgba(150,120,84,.28)"; g2.lineWidth = 1.6; g2.stroke(); } }
+  for (const R of RAMPS) { const x0 = R.c0 * tile, y0 = R.r0 * tile, w = (R.c1 - R.c0 + 1) * tile, h = (R.r1 - R.r0 + 1) * tile, v = R.dir === "v", M = 30, rc2 = createCanvas(w + 2 * M, h + 2 * M), q2 = rc2.getContext("2d");   // slope shading on its own canvas, feathered (blur) so the ramp has no visible box edge
+    const gr = v ? q2.createLinearGradient(0, M, 0, M + h) : q2.createLinearGradient(M, 0, M + w, 0); gr.addColorStop(0, v ? "rgba(255,238,200,.30)" : "rgba(30,22,14,.24)"); gr.addColorStop(1, v ? "rgba(30,22,14,.24)" : "rgba(255,238,200,.30)"); q2.fillStyle = gr; q2.fillRect(M + 10, M + 10, w - 20, h - 20);
+    q2.strokeStyle = "rgba(70,50,32,.3)"; q2.lineWidth = 2.5; const nS = (v ? R.r1 - R.r0 + 1 : R.c1 - R.c0 + 1) * 2; for (let k = 1; k < nS; k++) { q2.beginPath(); if (v) { q2.moveTo(M + 16, M + k * tile / 2); q2.lineTo(M + w - 16, M + k * tile / 2 + (prnd() - 0.5) * 4); } else { q2.moveTo(M + k * tile / 2, M + 16); q2.lineTo(M + k * tile / 2 + (prnd() - 0.5) * 4, M + h - 16); } q2.stroke(); }
+    g2.save(); if ("filter" in g2) g2.filter = "blur(8px)"; g2.drawImage(rc2, x0 - M, y0 - M); g2.restore(); }
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const i = at(c, r); if (!cliff[i]) continue; const x = c * tile, y = r * tile; let dx = 0, dy = 0;
+    for (const [ox, oy] of N8) { const j = inb(c + ox, r + oy) ? at(c + ox, r + oy) : -1; if (j >= 0 && land(j) && !ramp[j] && elev[j] < elev[i]) { dx += ox; dy += oy; } }
+    const south = dy > 0, L = Math.hypot(dx, dy) || 1, gx = dx / L, gy = dy / L, j0 = () => (prnd() - 0.5) * 9;   // (gx,gy) points toward the lower ground
+    g2.save(); g2.beginPath(); g2.moveTo(x - 4 + j0(), y - 4 + j0()); g2.lineTo(x + tile + 4 + j0(), y - 4 + j0()); g2.lineTo(x + tile + 4 + j0(), y + tile + 4 + j0()); g2.lineTo(x - 4 + j0(), y + tile + 4 + j0()); g2.closePath(); g2.clip();
+    const fg = g2.createLinearGradient(x + tile / 2 - gx * tile / 2, y + tile / 2 - gy * tile / 2, x + tile / 2 + gx * tile / 2, y + tile / 2 + gy * tile / 2); fg.addColorStop(0, south ? "#a8977c" : "#95856e"); fg.addColorStop(1, south ? "#5d5046" : "#7a6b58"); g2.fillStyle = fg; g2.fillRect(x - 6, y - 6, tile + 12, tile + 12);
+    g2.strokeStyle = "rgba(48,38,30,.38)"; g2.lineWidth = 2; for (let k = 0; k < 5; k++) { const yy = y + 8 + k * 12 + prnd() * 4; g2.beginPath(); g2.moveTo(x - 2, yy); for (let s = 1; s <= 4; s++) g2.lineTo(x + s * tile / 4, yy + (prnd() - 0.5) * 6); g2.stroke(); }
+    g2.strokeStyle = "rgba(255,240,210,.22)"; g2.lineWidth = 1.6; for (let k = 0; k < 4; k++) { const xx = x + 6 + prnd() * (tile - 12), yy = y + 6 + prnd() * (tile - 20); g2.beginPath(); g2.moveTo(xx, yy); g2.lineTo(xx + (prnd() - 0.5) * 8, yy + 9 + prnd() * 8); g2.stroke(); }
+    g2.fillStyle = "rgba(92,122,58,.55)"; for (let k = 0; k < 6; k++) { g2.beginPath(); g2.ellipse(x + prnd() * tile, y + 3 + prnd() * 14, 6 + prnd() * 6, 3 + prnd() * 3, 0, 0, TAU); g2.fill(); } g2.restore(); }
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const i = at(c, r); if (!land(i) || cliff[i]) continue; for (const [ox, oy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) { const j = inb(c + ox, r + oy) ? at(c + ox, r + oy) : -1; if (j < 0 || !cliff[j] || elev[j] <= elev[i]) continue;   // foot shadow of a cliff on the lower tile
+    const x = c * tile, y = r * tile, ax = ox > 0 ? x + tile : ox < 0 ? x : x + tile / 2, ay = oy > 0 ? y + tile : oy < 0 ? y : y + tile / 2, gr = g2.createLinearGradient(ax, ay, ax - ox * 34, ay - oy * 34);
+    gr.addColorStop(0, "rgba(20,14,8,.42)"); gr.addColorStop(1, "rgba(20,14,8,0)"); g2.fillStyle = gr; g2.fillRect(x, y, tile, tile); } }
+  // ---- reachability (BFS over the FINAL blocked grid from the entry): every landmark must be reachable, and walkable pockets that are not are counted
+  const seen = new Uint8Array(cols * rows), q = [at(entries.s.c, entries.s.r)]; seen[q[0]] = 1; for (let h = 0; h < q.length; h++) { const i = q[h], c = i % cols, r = (i / cols) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nc = c + dx, nr = r + dy; if (!inb(nc, nr)) continue; const j = at(nc, nr); if (!seen[j] && !blocked[j]) { seen[j] = 1; q.push(j); } } }
+  const LAND = [["ford", 16, 27], ["north bank", 14, 22], ["terrace-2 west", 10, 14], ["terrace-2 east", 27, 15], ["ridge crest", 16, 6], ["mesa top", 25, 38], ["glade (hollow floor)", 6, 40], ["south meadow", 16, 40], ["east bank", 26, 31]].map(([id, c, r]) => ({ id, c, r, ok: !!seen[at(c, r)], elev: elev[at(c, r)] }));
+  let open = 0, pockets = 0; const pocketTiles = []; for (let i = 0; i < cols * rows; i++) if (!blocked[i]) { open++; if (!seen[i]) { pockets++; pocketTiles.push([i % cols, (i / cols) | 0]); } }
+  for (const [pc, pr] of pocketTiles) blocked[at(pc, pr)] = 1;   // walkable fringe tiles sealed inside the forest wall (not reachable from any landmark): blocked so nothing can spawn or be stranded there; counted in the report
+  const stat = { tiles: cols * rows, open: open - pockets, reachable: q.length, sealedPockets: pockets, landmarks: LAND, ramps: RAMPS.map((R) => R.id), props: props.length, trees: treeProps.length, cliffTiles: cliff.reduce((a, b) => a + b, 0), spriteKinds: used.size, recolourVariants: [...used].filter((n) => /filter|brightness|hue/.test(n)).length, missing: [...missing], groves: GROVES.map((g) => ({ id: g.id, family: g.fam, ways: [...new Set(g.ways)], trees: treeProps.filter((p) => p.grove === g.id).length })), byTerrain: Object.fromEntries([...new Set(tiles)].map((t) => [t, tiles.reduce((a, b) => a + (b === t ? 1 : 0), 0)])) };
+  const col2 = (h) => lite(h), grass = { [T.GRASS]: [col2(col[0]), colb[0], 3], [T.MEADOW]: [col2(col[1]), colb[1], 3], [T.FOREST]: [col2(col[10]), colb[10], 2], [T.BANK]: [col2(col[6]), colb[6], 1] };
+  return {
+    areaId: FOREST_ID, zone: null, biome: "forest_test", mood: "Benchmark forest", noMobs: false, cols, rows, tile, width: W, height: H, ground, water: bakeWater(tiles, FOREST_DIM, { types: { water: T.WATER, shallow: T.SHALLOW, pond: T.POND }, seed: 4, look: "clear" }), tiles, blocked, props, home: null, claim: null, exits, entries, spawn: entries.s, fishSpots: [],
+    terrainAt: (c, r) => tt(c, r), lilies, grass, flow: [1, 0.18], waterTypes: [T.WATER, T.SHALLOW, T.POND], waterHi: "235,248,245",
+    amb: { mode: "leaf", leaves: ["#d9772b", "#c2501f", "#e8a44a", "#7f8c45", "#a3283a"], count: 22, shadow: 0.55, fog: 0, fogRgb: "255,230,210", tone: [40, 30, 16, 0.06] }, roadC: () => 16,
+    elev, ramp, cliff, test: { id: "forest", name: "Forest Performance Test Map", dev: true, seed, report: stat, ford: FORD, river: rc, spawnRegions: [{ c0: 3, r0: 30, c1: 29, r1: 44 }, { c0: 3, r0: 18, c1: 29, r1: 24 }], arena: { c: 16, r: 40 } },
+  };
+}

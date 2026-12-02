@@ -90,12 +90,12 @@ export function createGameUI({ hud, layer, toastBox, eco, catalog, identity, aud
   // ---------------------------------------------------------------- travel map (fade between areas)
   api.openMap = () => {
     open("TRAVEL MAP", { sub: "", render() {
-      const e = getEngine(), hero = getHero(eco), here = e?.areaId || "home", ids = ["home", "village", "palace", ...ZONES.map((z) => z.id)];
+      const e = getEngine(), hero = getHero(eco), here = e?.areaId || "home", ids = ["home", "village", "palace", ...ZONES.map((z) => z.id), ...(identity?.role === "developer" ? ["dev_forest"] : [])];   // dev_forest: developer-only benchmark map (V20-TEST-01)
       return [h("p", { class: "gc-note", style: "margin:0 0 8px" }, "Roads connect Home, the Village and the zones. Pick a place to travel there."), ...ids.map((id) => {
         const z = zoneById(id), tough = z && z.lv[0] > hero.lv + 6;
         return h("button", { class: "gp-mob" + (id === here ? " on" : ""), onclick: () => { audio.tap(); close(); if (id !== here) e?.travel(id, "s"); } },
-          h("i", { style: `background:${z ? "#6a7f9a" : id === "home" ? "#a18a3a" : "#c0793a"}` }, z ? String(ZONES.indexOf(z) + 1) : id === "home" ? "⌂" : id === "village" ? "村" : "宮"),
-          h("span", null, h("b", null, AREA_NAMES[id]), h("small", null, z ? `Lv ${z.lv[0]}–${z.lv[1]} · ${z.theme}` : id === "home" ? "Your land · storage · facilities" : id === "village" ? "Shops · villagers" : "Imperial court · nobles")),
+          h("i", { style: `background:${z ? "#6a7f9a" : id === "home" ? "#a18a3a" : id === "dev_forest" ? "#3f7f8f" : "#c0793a"}` }, z ? String(ZONES.indexOf(z) + 1) : id === "home" ? "⌂" : id === "village" ? "村" : id === "dev_forest" ? "DEV" : "宮"),
+          h("span", null, h("b", null, AREA_NAMES[id]), h("small", null, z ? `Lv ${z.lv[0]}–${z.lv[1]} · ${z.theme}` : id === "home" ? "Your land · storage · facilities" : id === "village" ? "Shops · villagers" : id === "dev_forest" ? "Benchmark map · elevation · river · crowd" : "Imperial court · nobles")),
           h("em", { class: tough ? "bad" : "" }, id === here ? "HERE" : tough ? "TOUGH" : ""));
       })];
     } });

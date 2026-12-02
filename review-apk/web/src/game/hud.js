@@ -130,7 +130,7 @@ export function buildHud({ h, hud, eco, audio, api, getEngine }) {
   api.logLine = (t, kind) => { log.push({ t, kind }); if (log.length > 40) log.shift(); const d = mk("p", "hd-ll " + (kind || ""), t); logEl.append(d); while (logEl.children.length > 4) logEl.firstChild.remove(); setTimeout(() => d.classList.add("old"), 5000); setTimeout(() => d.remove(), 9000); if (tab === "log" && open) renderBody(); };
   // area banner
   const banner = mk("div", "hd-area gm-hidden"); hud.append(banner); let bt = 0;
-  api.areaTitle = (id, w) => { const z = zoneById(id); banner.replaceChildren(mk("small", "", z ? `Lv ${z.lv[0]}–${z.lv[1]}` : "Safe area"), mk("b", "", AREA_NAMES[id] || id), mk("small", "", w?.mood || "")); banner.classList.remove("gm-hidden"); banner.classList.remove("show"); void banner.offsetWidth; banner.classList.add("show"); clearTimeout(bt); bt = setTimeout(() => banner.classList.add("gm-hidden"), 3200); api.logLine(`Entered ${AREA_NAMES[id] || id}.`, "sys"); };
+  api.areaTitle = (id, w) => { const z = zoneById(id); banner.replaceChildren(mk("small", "", z ? `Lv ${z.lv[0]}–${z.lv[1]}` : w?.test ? "Dev test area" : "Safe area"), mk("b", "", AREA_NAMES[id] || id), mk("small", "", w?.mood || "")); banner.classList.remove("gm-hidden"); banner.classList.remove("show"); void banner.offsetWidth; banner.classList.add("show"); clearTimeout(bt); bt = setTimeout(() => banner.classList.add("gm-hidden"), 3200); api.logLine(`Entered ${AREA_NAMES[id] || id}.`, "sys"); };
 
   let slow = 0, lastKey = {};
   const setT = (el, key, v) => { if (lastKey[key] !== v) { lastKey[key] = v; el.textContent = v; } };           // touch the DOM only when a value changed (cheap on low-end GPUs)

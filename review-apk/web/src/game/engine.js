@@ -238,7 +238,7 @@ export class GameEngine {
     const maxX = w.width - this.vw / this.zoom, maxY = w.height - this.vh / this.zoom;
     this.cam.x += (Math.max(0, Math.min(maxX, cx)) - this.cam.x) * Math.min(1, dt * 7); this.cam.y += (Math.max(0, Math.min(maxY, cy)) - this.cam.y) * Math.min(1, dt * 7);
     for (const m of this.markers) m.t += dt; this.markers = this.markers.filter((m) => m.t < 1.0);
-    this._saveT += dt; if (this._saveT > 6) { this._saveT = 0; this.eco.state.position = { x: Math.round(p.x), y: Math.round(p.y) }; this.eco.tick(); this.eco.save(); }
+    this._saveT += dt; if (this._saveT > 6) { this._saveT = 0; if (!w.test) this.eco.state.position = { x: Math.round(p.x), y: Math.round(p.y) }; this.eco.tick(); this.eco.save(); }   // dev/test areas never write the hero's position into the save (V20-TEST-01)
     this.ui.frame?.(dt);
     // merchant arrival
     const m = this.eco.merchant(); this._merchantHere = !!m.present;
@@ -374,7 +374,7 @@ export class GameEngine {
     if (!pos) { const en = world.entries?.[side] || world.entries?.s || world.spawn; pos = { x: (en.c + 0.5) * T, y: (en.r + 0.5) * T }; }
     p.x = pos.x; p.y = pos.y; p.path = []; p.moving = false; p.dir = side === "n" ? "S" : side === "s" ? "N" : side === "e" ? "W" : side === "w" ? "E" : p.dir;
     const z = this.zoom, vw = this.vw / z, vh = this.vh / z; this.cam.x = Math.max(0, Math.min(world.width - vw, p.x - vw / 2)); this.cam.y = Math.max(0, Math.min(world.height - vh, p.y - 40 - vh / 2));
-    const f = this.eco.state.flags; f.area = areaId; this.eco.state.position = { x: Math.round(p.x), y: Math.round(p.y) }; this.eco.save?.();
+    if (!world.test) { const f = this.eco.state.flags; f.area = areaId; this.eco.state.position = { x: Math.round(p.x), y: Math.round(p.y) }; this.eco.save?.(); }   // a dev/test area is never the saved area (V20-TEST-01)
     this.grind.populate();   // monsters of the hero's hunting zone exist with Auto on or off (Build 434 P0-02); the player position is set above, so spawn spots keep their distance
     this._exitLock = 0.8;
   }

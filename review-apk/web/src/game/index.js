@@ -215,7 +215,7 @@ export function mountGame(host, { identity, storage = window.localStorage, base 
     clearInterval(moodT); moodT = setInterval(() => { if (!eco) return; const m = minuteOfDay(eco.now()) / 60; music.mood(m < 5.5 || m > 19.5 ? 0.65 : 1); }, 4000);
     if (!state.flags.welcomed) { state.flags.welcomed = true; ui.say([`Welcome, ${state.profile.name}.`, "Tap anywhere to walk, and tap trees, rocks and weeds to gather. The big AUTO button (bottom right) hunts monsters for you."]); }
   }
-  function closeEngine() { clearInterval(moodT); if (engine) { try { eco.state.position = { x: Math.round(engine.player.x), y: Math.round(engine.player.y) }; eco.save(); } catch {} engine.destroy(); engine = null; } ui?.destroy(); ui = null; eco = null; hud.replaceChildren(); }
+  function closeEngine() { clearInterval(moodT); if (engine) { try { if (!engine.world?.test) eco.state.position = { x: Math.round(engine.player.x), y: Math.round(engine.player.y) }; eco.save(); } catch {} engine.destroy(); engine = null; } ui?.destroy(); ui = null; eco = null; hud.replaceChildren(); }
   function saveAndMenu() { closeEngine(); layer.replaceChildren(); showMenu(); }
 
   // ------------------------------------------------------------------ boot, back button, teardown

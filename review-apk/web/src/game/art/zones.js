@@ -10,7 +10,7 @@ import { ZONES, exitsOf, AREA_NAMES } from "../data/areas.js";
 export const ZONE_DIM = { cols: 24, rows: 40, tile: 64 };
 const dark = (h, k) => { const [r, g, b] = rgb(h); const m = (v) => Math.round(v * k).toString(16).padStart(2, "0"); return `#${m(r)}${m(g)}${m(b)}`; };
 const recolourCache = new Map();
-function recolour(img, filter, key) {
+export function recolour(img, filter, key) {
   if (!filter) return img; const k = key + "|" + filter; if (recolourCache.has(k)) return recolourCache.get(k);
   const c = createCanvas(img.width, img.height), x = c.getContext("2d"); if (!("filter" in x)) return img; x.filter = filter; x.drawImage(img, 0, 0); x.filter = "none"; recolourCache.set(k, c); return c;
 }
