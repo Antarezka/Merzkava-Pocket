@@ -9,6 +9,7 @@ import { minuteOfDay } from "./data/clock.js";
 import * as A from "./art/animate.js";
 import { Grinder } from "./combat.js";
 import { Weather } from "./weather.js";
+import { Bench } from "./bench.js";
 
 const CHAR_H = 118, SPEED = 170;
 const DIR_ROW = { S: [0, false], SE: [1, false], E: [2, false], NE: [3, false], N: [4, false], NW: [5, false], W: [6, false], SW: [7, false] };   // every direction is its own traced view
@@ -24,7 +25,7 @@ export class GameEngine {
     this.lock = 0; this._npcCell = new Map(); this.areas = arguments[0].areas || null; this.areaId = world.areaId || "home"; this.fade = 0; this.fadeTask = null; this.busy = false;
     this.houseLevel = Math.max(1, Math.min(3, economy.state.flags?.house_level || 1)); this._houseSprite = drawHouse(this.houseLevel); this._cart = drawCart(); this._ping = drawMarker("ping"); this._sparkle = drawMarker("sparkle");
     this._facSprites = new Map(); this._construct = new Map(); this.npc = null;
-    this.setAppearanceSheet(appearance); this.grind = new Grinder(this); this.weather = new Weather(this);
+    this.setAppearanceSheet(appearance); this.grind = new Grinder(this); this.weather = new Weather(this); this.bench = new Bench(this);   // V20-TEST-03: crowd / survival benchmark + dev panel (test maps only)
     const st = this.eco.state, w = this.world, sp = st.position && Number.isFinite(st.position.x) ? st.position : { x: (w.spawn.c + 0.5) * w.tile, y: (w.spawn.r + 0.5) * w.tile };
     this.player.x = sp.x; this.player.y = sp.y;
     this._bind(); this.resize();
@@ -45,9 +46,9 @@ export class GameEngine {
     if (!this._fpsEl) { const el = document.createElement("div"); el.style.cssText = "position:absolute;left:6px;top:38%;z-index:99;pointer-events:none;font:11px/1.3 monospace;color:#fff;background:rgba(0,0,0,.6);padding:3px 6px;border-radius:4px;white-space:pre"; this.cv.parentNode?.appendChild(el); this._fpsEl = el; this._fpsT = ""; }
     const t = this._fs + "\n" + this._fs2 + "\n" + this._fs3; if (t !== this._fpsT) { this._fpsT = t; this._fpsEl.textContent = t; }
   }
-  destroy() { this.running = false; cancelAnimationFrame(this._raf); this._fpsEl?.remove(); this.offChange?.(); this.cv.removeEventListener("pointerdown", this._pd); this.cv.removeEventListener("pointerup", this._pu); clearTimeout(this._lt?.timer); window.removeEventListener("resize", this._rs); this._ro?.disconnect(); }
+  destroy() { this.running = false; cancelAnimationFrame(this._raf); this._fpsEl?.remove(); this.bench?.panel?.destroy(); this.bench && (this.bench.panel = null); this.offChange?.(); this.cv.removeEventListener("pointerdown", this._pd); this.cv.removeEventListener("pointerup", this._pu); clearTimeout(this._lt?.timer); window.removeEventListener("resize", this._rs); this._ro?.disconnect(); }
   pauseLoop() { this.running = false; cancelAnimationFrame(this._raf); }   // render + simulation stop together (TV bubble hides the WebView); start() resumes
-  start() { if (this.running) return; this.running = true; this._last = performance.now(); const loop = (t) => { if (!this.running) return; const minDt = 1000 / (this.opts?.fps || 60) - 2; if (t - this._last < minDt) { this._raf = requestAnimationFrame(loop); return; } const ms = t - this._last, dt = Math.min(0.05, ms / 1000); this._last = t; const sf = this.opts?.showFps, t0 = sf ? performance.now() : 0; this.update(dt); const t1 = sf ? performance.now() : 0; this.draw(); const t2 = sf ? performance.now() : 0; this._adapt(ms); if (sf) this._fpsTick(dt, t1 - t0, t2 - t1); else if (this._fpsEl) { this._fpsEl.remove(); this._fpsEl = null; } this._raf = requestAnimationFrame(loop); }; this._raf = requestAnimationFrame(loop); this._saveT = 0; }
+  start() { if (this.running) return; this.running = true; this._last = performance.now(); const loop = (t) => { if (!this.running) return; const minDt = 1000 / (this.opts?.fps || 60) - 2; if (t - this._last < minDt) { this._raf = requestAnimationFrame(loop); return; } const ms = t - this._last, dt = Math.min(0.05, ms / 1000); this._last = t; const bn = this.bench, sf = this.opts?.showFps || bn?.active, t0 = sf ? performance.now() : 0; this.update(dt); const t1 = sf ? performance.now() : 0; this.draw(); const t2 = sf ? performance.now() : 0; this._adapt(ms); if (bn?.panel) bn.frame(ms, t1 - t0, t2 - t1); if (this.opts?.showFps) this._fpsTick(dt, t1 - t0, t2 - t1); else if (this._fpsEl) { this._fpsEl.remove(); this._fpsEl = null; } this._raf = requestAnimationFrame(loop); }; this._raf = requestAnimationFrame(loop); this._saveT = 0; }
 
   // ------------------------------------------------------------ input
   _bind() {
@@ -68,7 +69,7 @@ export class GameEngine {
    *  for 3 s the canvas resolution steps DOWN (never up, so it cannot flap), at most to the game's own "Medium" level (1.75) - a fast device is never touched. Travel / fades / long stalls (asset decode,
    *  tab switch) are not evidence and reset the timer. opts.autoScale === false turns it off. */
   _adapt(ms) {
-    const o = this.opts || {}; if (o.autoScale === false) return;
+    const o = this.opts || {}; if (o.autoScale === false || (this.bench?.active && this.bench.cfg.lockQuality)) return;   // a benchmark run measures at a fixed canvas scale
     if (this.busy || this.fade > 0.01 || ms > 250) { this._slow = 0; this._ft = 0; return; }
     this._ft = this._ft ? this._ft * 0.9 + ms * 0.1 : ms;
     const goal = 1000 / (o.fps || 60), cap = this._autoCap || Math.min(o.dprCap || 2.5, window.devicePixelRatio || 1), floor = Math.min(cap, o.dprFloor || 1.75);
@@ -378,7 +379,7 @@ export class GameEngine {
   _applyWorld(world, areaId, side, opts = {}) {
     const p = this.player, T = world.tile; this.world = world; this.areaId = areaId; this.markers = []; this.selected = null; this.ghost = null; this.parts = []; this.cartRect = null; this._propTile = null; this._facBlocked = null;
     this.grind.clearMobs(); this.refreshFacilities(); this._placeNpcs(world);
-    this.weather.reset(world.test?.weather || "clear");   // every area starts clear; the test map pins its own preset (V20-TEST-02)
+    this.bench.onWorld(world); this.weather.reset(world.test?.weather || "clear");   // every area starts clear; the test map pins its own preset (V20-TEST-02)
     let pos = opts.pos; if (opts.spot === "homeDoor" && world.home) pos = { x: world.home.x, y: world.home.y + 46 };
     if (!pos) { const en = world.entries?.[side] || world.entries?.s || world.spawn; pos = { x: (en.c + 0.5) * T, y: (en.r + 0.5) * T }; }
     p.x = pos.x; p.y = pos.y; p.path = []; p.moving = false; p.dir = side === "n" ? "S" : side === "s" ? "N" : side === "e" ? "W" : side === "w" ? "E" : p.dir;

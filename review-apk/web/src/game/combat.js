@@ -86,7 +86,7 @@ export class Grinder {
   constructor(engine) {
     this.e = engine; this.on = false; this.mobs = []; this.fx = []; this.status = "off"; this.target = null; this.atkT = 0; this.repathT = 0; this.respawn = []; this.dying = []; this.rigs = new Map();
     this.retreats = 0; this.session = { kills: 0, exp: 0, xc: 0 }; this.listeners = new Set(); this.lootWarn = 0; this.restLabel = "";
-    this.cd = {}; this.cdMax = {}; this.buffs = []; this.chant = null; this._st = null; this._stT = -1; this.prs = null; this.heroDd = 0; this._pk = 0;
+    this.rnd = Math.random; this.cd = {}; this.cdMax = {}; this.buffs = []; this.chant = null; this._st = null; this._stT = -1; this.prs = null; this.heroDd = 0; this._pk = 0;
   }
   get eco() { return this.e.eco; }
   get hero() { return getHero(this.eco); }
@@ -123,9 +123,11 @@ export class Grinder {
     }
     return null;
   }
-  _spawn(sp) {
-    const s = this._spot(); if (!s) return false; const lv = rollLevel(sp), hp = mobHp(lv, sp.tier);
-    this.mobs.push({ sp, lv, hp, max: hp, x: s.x, y: s.y, hx: s.x, hy: s.y, ph: Math.random() * 6.3, t: Math.random() * 20, id: Math.random() * 10, lag: hp, mv: 0, swingAt: -9, hitAt: -9, flash: 0, dead: 0, wanderT: Math.random() * 3, vx: 0, vy: 0, face: Math.random() < 0.5 ? 1 : -1, born: 0, atkT: 0.8 }); return true;
+  _spawn(sp) { const s = this._spot(); return s ? this._spawnAt(sp, s.x, s.y) : false; }
+  /** one monster at (x, y); rnd = Math.random normally, the seeded generator while the V20-TEST-03 benchmark runs */
+  _spawnAt(sp, x, y, rnd = Math.random) {
+    const lv = rollLevel(sp, rnd), hp = mobHp(lv, sp.tier), m = { sp, lv, hp, max: hp, x, y, hx: x, hy: y, ph: rnd() * 6.3, t: rnd() * 20, id: rnd() * 10, lag: hp, mv: 0, swingAt: -9, hitAt: -9, flash: 0, dead: 0, wanderT: rnd() * 3, vx: 0, vy: 0, face: rnd() < 0.5 ? 1 : -1, born: 0, atkT: 0.8 };
+    this.mobs.push(m); return m;
   }
   /** population does NOT depend on Auto (Build 434 P0-02) and belongs to the AREA the hero is in: a hunting zone holds TIER_COUNT.mob ordinary monsters of ITS OWN species (the hero's selected species first, then the zone's others, round-robin)
    *  with Auto on or off; the village and other non-hunting areas stay empty; leaving the area clears them (engine._applyWorld), so a left area costs nothing */
@@ -146,6 +148,7 @@ export class Grinder {
     p.lunge = Math.max(0, (p.lunge || 0) - dt * 5); this.dashCd = Math.max(0, (this.dashCd || 0) - dt);
     if (this.dashTw) { const d = this.dashTw; d.t += dt; const k = Math.min(1, d.t / d.dur), q = 1 - (1 - k) * (1 - k); p.x = d.x0 + (d.x1 - d.x0) * q; p.y = d.y0 + (d.y1 - d.y0) * q; p.path = []; p.moving = false; if (k >= 1) this.dashTw = null; }
     this._prsTick(dt);
+    if (this.e.bench?.active) { this.e.bench.update(dt); return; }   // V20-TEST-03: the crowd / survival benchmark drives the monsters and the hero (test maps only)
     if (!this.on) { if (h.hp < st.maxHp) { h.hp = Math.min(st.maxHp, h.hp + st.maxHp * 0.012 * dt); } this._mobsTick(dt); return; }
     // Automation (AUTOMATION menu): quick slots drink / eat by themselves while hunting; optional "stop when the bag is full"
     this._at = (this._at || 0) + dt; if (this._at >= 0.4) { this._acd ||= {}; tickAuto(this.eco, this._acd, this._at, (k, r) => this._autoUsed(k, r)); this._at = 0; }
@@ -211,7 +214,7 @@ export class Grinder {
   }
   /** one blow on mob m; returns true when it killed it */
   _hit(m, k, base, crit, deadly) {
-    const p = this.e.player, dmg = Math.max(1, Math.round(base * k * (m.dd > 0 ? 1 + PRS.defDown : 1))); m.hp -= dmg; m.flash = 1; m.hitAt = this.e.time; p.lunge = 1;
+    const p = this.e.player, dmg = Math.max(1, Math.round(base * k * (m.dd > 0 ? 1 + PRS.defDown : 1))); m.hp -= dmg; m.flash = 1; m.hitAt = this.e.time; m.engT = this.e.time + 3.5; p.lunge = 1;
     this.fx.push({ x: m.x + (Math.random() - 0.5) * 16, y: m.y - sizeOf(m.sp) * 0.8, t: 0, txt: String(dmg), col: crit ? "#ffd27a" : "#fff4cf", big: !!crit, dk: deadly ? "deadly" : crit ? "crit" : "n" }); this.e.ui.audio?.thud?.(); this.e.kick?.(deadly ? 5 : crit ? 3 : Math.min(2.2, 0.9 + 3 * dmg / (this.st.maxHp + 1)) * (k > 1.6 ? 1.5 : 1));
     if (m.hp <= 0) { this._kill(m); return true; } return false;
   }
@@ -229,7 +232,7 @@ export class Grinder {
   originPower() { const c = this.eco.state.flags?.cult; let p = 0; for (const r of c?.slots || []) if (r) p += (r.tier + 1) * (0.6 + r.quality / 100); return p; }
   pressureReady() { return !this.prs && this.originPower() > 0 && !((this.cd._aura || 0) > 0) && (this.hero.qi ?? this.st.qiCap) >= this.st.qiCap * PRS.qiPct / 100 && this.mobs.some((m) => m.sp.tier === "mob" && Math.hypot(m.x - this.e.player.x, m.y - this.e.player.y) <= PRS.radius && this.hero.lv >= m.lv); }
   /** red hit area of the monster that is attacking you (ground layer, under the sprites) */
-  drawTelegraphs(c) { const m = this.target; if (m?.tg && this.on) drawTg(c, m.tg, this.e.time); }
+  drawTelegraphs(c) { if (this.e.bench?.active) return this.e.bench.drawTelegraphs(c); const m = this.target; if (m?.tg && this.on) drawTg(c, m.tg, this.e.time); }
   get prsFoe() { return !!this.prs && this.prs.by === "foe"; }
   _prsStart(by, o) { const e = this.e; this.prs = { by, t: 0, dur: o.dur, k: o.k, rgb: o.rgb, x: o.x, y: o.y, gx: o.gx ?? o.x, gy: o.gy ?? o.y }; this._pk = 0; if (by === "foe") e.kick?.(2 + 2 * o.k); this._emit(); }
   _prsTick(dt) {
@@ -352,10 +355,10 @@ export class Grinder {
     else if (sk.type === "buff") { this.buffs = this.buffs.filter((b) => b.id !== id); this.buffs.push({ id, atk: sk.buff.atk, def: sk.buff.def, until: e.time + sk.buff.dur, col: sk.col }); this.fx.push({ kind: sk.fx, x: p.x, y: p.y, t: 0, col: sk.col }, { x: p.x, y: p.y - 150, t: 0, txt: sk.name, col: "#f2d889", wide: true }); e.ui.audio?.ok?.(); }
     else if (sk.type === "hit") {
       const m = this.target; if (!m || !this.mobs.includes(m)) return; this.fx.push({ kind: sk.fx, x: m.x, y: m.y, px: p.x, py: p.y, t: 0, col: sk.col });
-      for (let i = 0; i < sk.hits && this.mobs.includes(m); i++) { const r = heroHit(st, m.sp.tier); this._hit(m, sk.mult * sc, r.dmg, r.crit || i === sk.hits - 1, r.deadly); }
+      for (let i = 0; i < sk.hits && this.mobs.includes(m); i++) { const r = heroHit(st, m.sp.tier, this.rnd); this._hit(m, sk.mult * sc, r.dmg, r.crit || i === sk.hits - 1, r.deadly); }
     } else if (sk.type === "aoe") {
       this.fx.push({ kind: sk.fx, x: p.x, y: p.y, t: 0, col: sk.col, R: sk.radius });
-      for (const o of [...this.mobs]) { if (Math.hypot(o.x - p.x, o.y - p.y) > sk.radius + 20) continue; const r = heroHit(st, o.sp.tier); this._hit(o, sk.mult * sc, r.dmg, r.crit, r.deadly); }
+      for (const o of [...this.mobs]) { if (Math.hypot(o.x - p.x, o.y - p.y) > sk.radius + 20) continue; const r = heroHit(st, o.sp.tier, this.rnd); this._hit(o, sk.mult * sc, r.dmg, r.crit, r.deadly); }
     }
     e.ui.audio?.thud?.(); this._emit();
   }
@@ -368,7 +371,13 @@ export class Grinder {
     const e = this.e, h = this.hero; this.setOn(false); this.chant = null; h.hp = Math.round(this.st.maxHp * 0.6); e.ui.toast?.("You fainted and were carried home. Auto-grind stopped.");
     e.travel("home", "s", { spot: "homeDoor", force: true });
   }
+  /** a kill inside a test map: the monster dies and animates out, nothing is rewarded, saved or queued for respawn (the benchmark spawner replaces it) */
+  _killTest(m) {
+    this.mobs = this.mobs.filter((x) => x !== m); this.dying.push({ m, t0: this.e.time }); if (this.target === m) this.target = null;
+    this.fx.push({ x: m.x, y: m.y - 20, t: 0, txt: "✦", col: "#fff4cf", puff: true }); this.e.bench?.onKill?.(m); this._emit();
+  }
   _kill(m) {
+    if (this.e.world?.test) return this._killTest(m);
     const e = this.e, h = this.hero, st = this.st, rw = rewards(m.sp, m.lv, h.lv, e.catalog, Math.random, 1 + st.dropPct / 100), parts = []; rw.exp = Math.round(rw.exp * (1 + st.expPct / 100)); parts.push(`+${rw.exp} exp`);
     this.mobs = this.mobs.filter((x) => x !== m); this.dying.push({ m, t0: this.e.time }); this.target = null; this.retreats = 0; h.kills = (h.kills || 0) + 1; (h.dex ||= {})[m.sp.id] = (h.dex[m.sp.id] || 0) + 1; this.session.kills++; this.session.exp += rw.exp;
     this.fx.push({ x: m.x, y: m.y - 20, t: 0, txt: "✦", col: "#fff4cf", puff: true });
@@ -394,13 +403,14 @@ export class Grinder {
     } });
     const z = e.zoom || 1, pd = 170, x0 = e.cam.x - pd, x1 = e.cam.x + e.vw / z + pd, y0 = e.cam.y - pd, y1 = e.cam.y + e.vh / z + pd + 120, vis = (m) => m.x >= x0 && m.x <= x1 && m.y >= y0 && m.y <= y1;   // view culling (radius activity)
     for (const d of this.dying) if (vis(d.m)) out.push(one(d.m, d)); for (const m of this.mobs) if (vis(m)) out.push(one(m, null));
-    return out;
+    this.nVis = out.length; return out;
   }
   /** per-monster HP bars, drawn above everything: small for ordinary mobs, wider gold-framed for sub bosses, large ornate for bosses */
   drawBars(c) {
-    const T = this.e.time;
+    const T = this.e.time, testMap = !!this.e.world?.test;
     for (const m of this.mobs) {
-      if (m.born < 0.6) continue; const spr = monsterSprite(m.sp), tier = m.sp.tier, isT = m === this.target; let top;
+      if (m.born < 0.6) continue; if (testMap && !(m.engT > T)) continue;   // test maps: a bar only on a monster that is attacking you / being attacked (owner video, Q-39)
+      const spr = monsterSprite(m.sp), tier = m.sp.tier, isT = m === this.target; let top;
       if (spr) top = topOf({ y: m.y, art: m.sp.art }, sizeOf(m.sp)) + 6; else { const rig = this._rig(m.sp), sz = TIER_SIZE[tier]; top = m.y - sz + 4 + rig.top * sz - (rig.kind === "spirit" ? 10 : 0); }
       if (tier === "mob") barMob(c, m.x, top - 9, m, isT); else if (tier === "sub") barSub(c, m.x, top - 11, m); else barBoss(c, m.x, top - 13, m, T);
     }

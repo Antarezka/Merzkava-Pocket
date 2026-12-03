@@ -171,6 +171,6 @@ export function buildForestTestWorld(sprites, o = {}) {
     areaId: FOREST_ID, zone: null, biome: "forest_test", mood: "Benchmark forest", noMobs: false, cols, rows, tile, width: W, height: H, ground, water: bakeWater(tiles, FOREST_DIM, { types: { water: T.WATER, shallow: T.SHALLOW, pond: T.POND }, seed: 4, look: "clear" }), tiles, blocked, props, home: null, claim: null, exits, entries, spawn: entries.s, fishSpots: [],
     terrainAt: (c, r) => tt(c, r), lilies, grass, grassH: 2.1, flow: [1, 0.18], waterTypes: [T.WATER, T.SHALLOW, T.POND], waterHi: "235,248,245",
     amb: { mode: "leaf", leaves: ["#d9772b", "#c2501f", "#e8a44a", "#7f8c45", "#a3283a"], count: 22, shadow: 0.55, fog: 0, fogRgb: "255,230,210", tone: [40, 30, 16, 0.06] }, roadC: () => 16,
-    elev, ramp, cliff, test: { id: "forest", name: "Forest Performance Test Map", dev: true, seed, report: stat, ford: FORD, river: rc, weather: "day", hour: 10.5, spawnRegions: [{ c0: 3, r0: 30, c1: 29, r1: 44 }, { c0: 3, r0: 18, c1: 29, r1: 24 }], arena: { c: 16, r: 40 } },
+    elev, ramp, cliff, test: { id: "forest", name: "Forest Performance Test Map", dev: true, seed, report: stat, ford: FORD, river: rc, weather: "day", hour: 10.5, patrol: [[16, 41], [21, 42], [13, 37], [17, 33], [12, 42]], spawnRegions: [{ c0: 3, r0: 30, c1: 29, r1: 44 }, { c0: 3, r0: 18, c1: 29, r1: 24 }], arena: { c: 16, r: 40 } },
   };
 }
