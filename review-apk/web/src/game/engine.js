@@ -34,17 +34,20 @@ export class GameEngine {
   setAppearanceSheet(spec) { this.player.sheet = buildSheet(this.kit, spec, { scale: this.opts?.sheetScale || 0.8 }); }
   dirFrom(dx, dy) { return dirFromVec(dx, dy); }
   /** Options > Show FPS: the on-device evidence readout (V20-PERF-01). "fps" smoothed | avg ms | p95 ms of the last 120 frames | canvas scale (x1.75 = adaptive step) | mobs. Screenshot it for the A51 report. */
-  _fpsTick(dt) {
+  _fpsTick(dt, tu = 0, td = 0) {
     const ms = dt * 1000, ring = this._fr || (this._fr = []); ring.push(ms); if (ring.length > 120) ring.shift();
+    const ru = this._fu || (this._fu = []), rd = this._fd || (this._fd = []); ru.push(tu); rd.push(td); if (ru.length > 120) { ru.shift(); rd.shift(); }
     this._fa = (this._fa || 0) * 0.9 + (1 / dt) * 0.1;
-    if (!this._fs || (this._fn = (this._fn || 0) + 1) % 30 === 0) { const s = [...ring].sort((a, b) => a - b); this._fs = `${Math.round(this._fa)} fps · ${(ring.reduce((a, b) => a + b, 0) / ring.length).toFixed(1)} ms · p95 ${s[Math.min(s.length - 1, Math.floor(s.length * 0.95))].toFixed(0)}`; this._fs2 = `x${this.dpr.toFixed(2)} · ${this.cv.width}x${this.cv.height} · mobs ${this.grind?.mobs?.length || 0}`; }
+    if (!this._fs || (this._fn = (this._fn || 0) + 1) % 30 === 0) { const s = [...ring].sort((a, b) => a - b), mean = (a) => a.reduce((x, y) => x + y, 0) / a.length, avg = mean(ring), mu = mean(ru), md = mean(rd); this._fs = `${Math.round(this._fa)} fps · ${avg.toFixed(1)} ms · p95 ${s[Math.min(s.length - 1, Math.floor(s.length * 0.95))].toFixed(0)}`; this._fs2 = `x${this.dpr.toFixed(2)} · ${this.cv.width}x${this.cv.height} · mobs ${this.grind?.mobs?.length || 0}`;
+      // JS time split (V20-PERF-01): "upd" = Engine.update (+ Grinder), "draw" = Engine.draw call time (Canvas 2D records commands, so this is JS + any forced sync, NOT the GPU/raster time), "rest" = the part of the frame NOT spent in those two JS calls (raster, compositor, DOM/HUD layout, vsync wait). A small upd+draw with a big rest = not JS bound.
+      this._fs3 = `js upd ${mu.toFixed(1)} · draw ${md.toFixed(1)} · rest ${Math.max(0, avg - mu - md).toFixed(1)} ms`; }
     // a DOM readout above the HUD (a canvas readout would sit UNDER the HUD plates); text is written only when it changes (every 30 frames)
     if (!this._fpsEl) { const el = document.createElement("div"); el.style.cssText = "position:absolute;left:6px;top:38%;z-index:99;pointer-events:none;font:11px/1.3 monospace;color:#fff;background:rgba(0,0,0,.6);padding:3px 6px;border-radius:4px;white-space:pre"; this.cv.parentNode?.appendChild(el); this._fpsEl = el; this._fpsT = ""; }
-    const t = this._fs + "\n" + this._fs2; if (t !== this._fpsT) { this._fpsT = t; this._fpsEl.textContent = t; }
+    const t = this._fs + "\n" + this._fs2 + "\n" + this._fs3; if (t !== this._fpsT) { this._fpsT = t; this._fpsEl.textContent = t; }
   }
   destroy() { this.running = false; cancelAnimationFrame(this._raf); this._fpsEl?.remove(); this.offChange?.(); this.cv.removeEventListener("pointerdown", this._pd); this.cv.removeEventListener("pointerup", this._pu); clearTimeout(this._lt?.timer); window.removeEventListener("resize", this._rs); this._ro?.disconnect(); }
   pauseLoop() { this.running = false; cancelAnimationFrame(this._raf); }   // render + simulation stop together (TV bubble hides the WebView); start() resumes
-  start() { if (this.running) return; this.running = true; this._last = performance.now(); const loop = (t) => { if (!this.running) return; const minDt = 1000 / (this.opts?.fps || 60) - 2; if (t - this._last < minDt) { this._raf = requestAnimationFrame(loop); return; } const ms = t - this._last, dt = Math.min(0.05, ms / 1000); this._last = t; this.update(dt); this.draw(); this._adapt(ms); if (this.opts?.showFps) this._fpsTick(dt); else if (this._fpsEl) { this._fpsEl.remove(); this._fpsEl = null; } this._raf = requestAnimationFrame(loop); }; this._raf = requestAnimationFrame(loop); this._saveT = 0; }
+  start() { if (this.running) return; this.running = true; this._last = performance.now(); const loop = (t) => { if (!this.running) return; const minDt = 1000 / (this.opts?.fps || 60) - 2; if (t - this._last < minDt) { this._raf = requestAnimationFrame(loop); return; } const ms = t - this._last, dt = Math.min(0.05, ms / 1000); this._last = t; const sf = this.opts?.showFps, t0 = sf ? performance.now() : 0; this.update(dt); const t1 = sf ? performance.now() : 0; this.draw(); const t2 = sf ? performance.now() : 0; this._adapt(ms); if (sf) this._fpsTick(dt, t1 - t0, t2 - t1); else if (this._fpsEl) { this._fpsEl.remove(); this._fpsEl = null; } this._raf = requestAnimationFrame(loop); }; this._raf = requestAnimationFrame(loop); this._saveT = 0; }
 
   // ------------------------------------------------------------ input
   _bind() {
