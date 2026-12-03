@@ -28,6 +28,7 @@ export async function loadGameAssets({ base = "./", looks = ["burgundy8"], onPro
   const recent = [], KEEP = 2;
   const areas = {
     async get(id) {
+      if (id === FOREST_ID && !sprites.cliff_wall_a) await Promise.all(["wall_a", "wall_b", "wall_c", "cap_a", "cap_b", "cap_c", "stairs_a", "stairs_b", "stairs_c"].map(async (n) => { const i = await img(`${art}world/cliff/${n}.png`); if (i) sprites["cliff_" + n] = i; }));   // the owner's cliff tileset pieces (V20-TEST-01b)
       if (!cache.has(id)) cache.set(id, id === FOREST_ID ? buildForestTestWorld(sprites) : id === "village" || id === "palace" ? buildZoneWorld(id, sprites, { biome: "outskirts", seed: id === "palace" ? 5 : 3 }) : buildZoneWorld(id, sprites));
       if (isHunting(id)) await loadMonsterArt(base, ROSTER.filter((sp) => sp.z === id));
       else if (id === FOREST_ID) await loadMonsterArt(base, ROSTER.filter((sp) => sp.z === "z1" && sp.tier === "mob"));   // V20-TEST-01: the benchmark crowd uses the zone-1 ordinary monsters

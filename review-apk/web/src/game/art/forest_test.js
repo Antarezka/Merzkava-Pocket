@@ -16,7 +16,7 @@ export const FOREST_ID = "dev_forest";
 export const FOREST_DIM = { cols: 32, rows: 48, tile: 64 };
 const dk = (h, k) => { const [r, g, b] = rgb(h); const m = (v) => Math.round(v * k).toString(16).padStart(2, "0"); return `#${m(r)}${m(g)}${m(b)}`; };
 const lite = (h) => { const [r, g, b] = rgb(h); const m = (v) => Math.min(255, Math.round(v + (255 - v) * 0.22)); return `rgb(${m(r)},${m(g)},${m(b)})`; };
-const PAL = ["#7d8f4a", "#a89b55", "#a7835a", "#6d5441", "#3f7f8f", "#86b6aa", "#a69a66", "#4c8c8c", "#bda27a", "#c4a67c", "#4d6838"];   // indexed by T.*
+const PAL = ["#7d8f4a", "#9b904e", "#b79861", "#6d5441", "#3f7f8f", "#86b6aa", "#a69a66", "#4c8c8c", "#bda27a", "#c4a67c", "#4d6838"];   // indexed by T.*
 
 /** colour-family groves: weight field (ellipse) + tree ways/shapes + understory + ground-litter colours.  `fam` = the colour family the owner asked for (related shades) */
 const GROVES = [
@@ -42,14 +42,16 @@ export function buildForestTestWorld(sprites, o = {}) {
   const tiles = new Uint8Array(cols * rows).fill(T.GRASS), blocked = new Uint8Array(cols * rows), elev = new Uint8Array(cols * rows).fill(1), ramp = new Uint8Array(cols * rows), cliff = new Uint8Array(cols * rows), resv = new Uint8Array(cols * rows), occ = new Uint8Array(cols * rows), props = [];
   const nz = (c, r, s = 0.3, sd = 11) => fbm(c * s, r * s, sd, 3), pick = (a) => a[Math.floor(rnd() * a.length)], ppick = (a) => a[Math.floor(prnd() * a.length)];
   // ---- landforms (tile units, cell centre = c + .5)
-  const ridge = (x, y) => ((x - 16) / 12.5) ** 2 + ((y - 6.4) / 3.9) ** 2 < 1, yRidge = (x) => 6.4 + 3.9 * Math.sqrt(Math.max(0, 1 - ((x - 16) / 12.5) ** 2));
-  const tb = (x) => 17.4 + 1.5 * Math.sin(x * 0.27 + 1.9) + 0.8 * Math.sin(x * 0.7 + 0.5);                    // terrace-2 / base boundary (row)
-  const mesa = (x, y) => ((x - 25.2) / 4.4) ** 2 + ((y - 38) / 3.8) ** 2 < 1, hollow = (x, y) => ((x - 6.4) / 4.3) ** 2 + ((y - 38.5) / 3.5) ** 2 < 1;
+  // every height boundary is a straight, tile-aligned run (the tileset's walls are straight strips; a curved boundary rasterises into one-tile steps that read as broken boxes)
+  const RF = (c) => c < 4 || c > 27 ? -1 : c <= 6 || c >= 25 ? 7 : 9;                                      // ridge (level 3): last ridge row per column - flat front in the middle, a step at each flank
+  const tb0 = (x) => 17.4 + 1.5 * Math.sin(x * 0.27 + 1.9) + 0.8 * Math.sin(x * 0.7 + 0.5), TB = (c) => Math.round(tb0(Math.floor(c / 4) * 4 + 2));   // terrace-2 / base boundary: first BASE row, constant over 4-column blocks
+  const MESA = { c0: 19, c1: 26, r0: 33, r1: 39 }, HOLLOW = { c0: 4, c1: 11, r0: 34, r1: 41 };                       // mesa (level 2, south of the river) and the glade hollow (level 0): plain rectangles
+  const inR = (R, c, r) => c >= R.c0 && c <= R.c1 && r >= R.r0 && r <= R.r1;
   const rc = (x) => 27.6 + 1.7 * Math.sin(x * 0.38 + 0.7) + 0.75 * Math.sin(x * 0.9);                       // river centre row
-  const FORD = [14, 18], POND = { x: 6.4, y: 38.5, rx: 1.9, ry: 1.4 };
+  const FORD = [14, 18], POND = { x: 7.9, y: 38.6, rx: 1.9, ry: 1.4 };
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
     const x = c + 0.5, y = r + 0.5; let t = nz(c, r) > 0.58 ? T.MEADOW : T.GRASS, e = 1;
-    if (ridge(x, y)) e = 3; else if (y < tb(x)) e = 2; else if (mesa(x, y)) e = 2; else if (hollow(x, y)) e = 0;
+    if (r >= 3 && r <= RF(c)) e = 3; else if (r < TB(c)) e = 2; else if (inR(MESA, c, r)) e = 2; else if (inR(HOLLOW, c, r)) e = 0;
     elev[at(c, r)] = e; if (e === 3 && nz(c, r, 0.35, 70) > 0.5) t = T.DIRT; if (e === 2 && nz(c, r, 0.3, 80) > 0.74) t = T.DIRT;
     const edge = 1 + Math.floor(nz(c, r, 0.5, 40) * 2.2), top = 2 + Math.floor(nz(c, r, 0.5, 60) * 2);
     if (c <= edge || c >= cols - 1 - edge || r <= top || (r >= rows - 2 && Math.abs(x - 16) > 3.4)) t = T.FOREST;
@@ -61,12 +63,12 @@ export function buildForestTestWorld(sprites, o = {}) {
   const isWet = (t) => t === T.WATER || t === T.POND || t === T.SHALLOW, land = (i) => !isWet(tiles[i]) && tiles[i] !== T.FOREST;
   // ---- ramps (walkable slopes through each step) and the trail network (kept free of blocking props)
   const rampOf = (c0, r0, c1, r1) => { const R = { c0, r0, c1, r1 }; for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (inb(c, r)) ramp[at(c, r)] = 1; return R; };
-  const RAMPS = [
-    { id: "B-west", dir: "v", ...rampOf(13, Math.floor(tb(14.5)) - 2, 15, Math.floor(tb(14.5)) + 2) }, { id: "B-east", dir: "v", ...rampOf(26, Math.floor(tb(27.5)) - 2, 28, Math.floor(tb(27.5)) + 2) },
-    { id: "A-west", dir: "v", ...rampOf(7, Math.floor(yRidge(8.5)) - 2, 9, Math.floor(yRidge(8.5)) + 2) }, { id: "A-east", dir: "v", ...rampOf(21, Math.floor(yRidge(22.5)) - 2, 23, Math.floor(yRidge(22.5)) + 2) },
-    { id: "mesa", dir: "h", ...rampOf(19, 37, 22, 39) }, { id: "hollow", dir: "h", ...rampOf(9, 38, 12, 40) },
+  const RAMPS = [   // every ramp is a 3-wide flight of stairs facing south (the owner's tileset only has south-facing stairs): higher ground NORTH, lower ground SOUTH; r0 = the last higher row (the stairs row)
+    { id: "B-west", ...rampOf(13, TB(13) - 1, 15, TB(13)) }, { id: "B-east", ...rampOf(24, TB(24) - 1, 26, TB(24)) },
+    { id: "A-west", ...rampOf(8, RF(8), 10, RF(8) + 1) }, { id: "A-east", ...rampOf(20, RF(20), 22, RF(20) + 1) },
+    { id: "mesa-south", ...rampOf(22, MESA.r1, 24, MESA.r1 + 1) }, { id: "glade-north", ...rampOf(7, HOLLOW.r0 - 1, 9, HOLLOW.r0) },
   ];
-  const TRAIL = [[[16, 46], [16, 38], [16, 31], [16, 27.5], [15, 22], [14, 17], [14, 12.5], [18, 11.5], [22, 10], [22, 7], [16, 5.5]], [[16, 37], [20, 38], [24, 38]], [[16, 38], [11, 39], [8, 39.5]], [[14, 13], [8, 12]], [[22, 11], [26, 18], [27, 21]]];
+  const TRAIL = [[[16, 46], [16, 38], [16, 31], [16, 27.5], [15, 22], [14, 17], [14, 12.5], [18, 11.5], [21, 10.5], [21, 7], [16, 5.5]], [[16, 41], [20, 42], [23, 41.6], [23, 37]], [[16, 33], [12, 31], [8, 31.5], [8, 37]], [[14, 13], [9, 12], [9, 8.5]], [[21, 11], [25, 15], [25, 21], [27, 22]]];
   const seg = (ax, ay, bx, by, px, py) => { const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy || 1, k = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L)); return Math.hypot(px - ax - dx * k, py - ay - dy * k); };
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const x = c + 0.5, y = r + 0.5; let dm = 9; for (const P of TRAIL) for (let i = 0; i + 1 < P.length; i++) dm = Math.min(dm, seg(P[i][0], P[i][1], P[i + 1][0], P[i + 1][1], x, y)); const i = at(c, r);
     if (dm < 2.2) resv[i] = 1; if (dm < 0.9 && !isWet(tiles[i]) && tiles[i] !== T.FOREST && tiles[i] !== T.BANK) tiles[i] = (r >= rows - 4 && Math.abs(x - 16) < 2.6) ? T.ROAD : T.DIRT; }
@@ -134,27 +136,36 @@ export function buildForestTestWorld(sprites, o = {}) {
     for (let m = 0; m < 7; m++) { g2.save(); g2.translate(px + (prnd() - 0.5) * rad * 1.5, py + (prnd() - 0.5) * rad * 1.1); g2.rotate(prnd() * TAU); g2.fillStyle = ppick(g.litter) + "99"; g2.beginPath(); g2.ellipse(0, 0, 5 + prnd() * 3, 2.4 + prnd() * 1.4, 0, 0, TAU); g2.fill(); g2.restore(); } } }
   g2.lineCap = "round"; for (const tp of treeProps) { if (tp.name.indexOf("tree_") !== 0 || tp.h < 120) continue; const n = 3 + Math.floor(prnd() * 3), base = prnd() * TAU;   // roots (no root sprite exists): baked strokes radiating from the trunk base
     for (let k = 0; k < n; k++) { const a = base + k * TAU / n + (prnd() - 0.5) * 0.5, L = 22 + prnd() * 26; g2.strokeStyle = "rgba(58,40,26,.5)"; g2.lineWidth = 5 + prnd() * 3; g2.beginPath(); g2.moveTo(tp.x, tp.y - 2); g2.quadraticCurveTo(tp.x + Math.cos(a) * L * 0.5 + (prnd() - 0.5) * 8, tp.y + Math.sin(a) * L * 0.3 + 3, tp.x + Math.cos(a) * L, tp.y + Math.sin(a) * L * 0.55); g2.stroke(); g2.strokeStyle = "rgba(150,120,84,.28)"; g2.lineWidth = 1.6; g2.stroke(); } }
-  for (const R of RAMPS) { const x0 = R.c0 * tile, y0 = R.r0 * tile, w = (R.c1 - R.c0 + 1) * tile, h = (R.r1 - R.r0 + 1) * tile, v = R.dir === "v", M = 30, rc2 = createCanvas(w + 2 * M, h + 2 * M), q2 = rc2.getContext("2d");   // slope shading on its own canvas, feathered (blur) so the ramp has no visible box edge
-    const gr = v ? q2.createLinearGradient(0, M, 0, M + h) : q2.createLinearGradient(M, 0, M + w, 0); gr.addColorStop(0, v ? "rgba(255,238,200,.30)" : "rgba(30,22,14,.24)"); gr.addColorStop(1, v ? "rgba(30,22,14,.24)" : "rgba(255,238,200,.30)"); q2.fillStyle = gr; q2.fillRect(M + 10, M + 10, w - 20, h - 20);
-    q2.strokeStyle = "rgba(70,50,32,.3)"; q2.lineWidth = 2.5; const nS = (v ? R.r1 - R.r0 + 1 : R.c1 - R.c0 + 1) * 2; for (let k = 1; k < nS; k++) { q2.beginPath(); if (v) { q2.moveTo(M + 16, M + k * tile / 2); q2.lineTo(M + w - 16, M + k * tile / 2 + (prnd() - 0.5) * 4); } else { q2.moveTo(M + k * tile / 2, M + 16); q2.lineTo(M + k * tile / 2 + (prnd() - 0.5) * 4, M + h - 16); } q2.stroke(); }
-    g2.save(); if ("filter" in g2) g2.filter = "blur(8px)"; g2.drawImage(rc2, x0 - M, y0 - M); g2.restore(); }
-  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const i = at(c, r); if (!cliff[i]) continue; const x = c * tile, y = r * tile; let dx = 0, dy = 0;
-    for (const [ox, oy] of N8) { const j = inb(c + ox, r + oy) ? at(c + ox, r + oy) : -1; if (j >= 0 && land(j) && !ramp[j] && elev[j] < elev[i]) { dx += ox; dy += oy; } }
-    const south = dy > 0, L = Math.hypot(dx, dy) || 1, gx = dx / L, gy = dy / L, j0 = () => (prnd() - 0.5) * 9;   // (gx,gy) points toward the lower ground
-    g2.save(); g2.beginPath(); g2.moveTo(x - 4 + j0(), y - 4 + j0()); g2.lineTo(x + tile + 4 + j0(), y - 4 + j0()); g2.lineTo(x + tile + 4 + j0(), y + tile + 4 + j0()); g2.lineTo(x - 4 + j0(), y + tile + 4 + j0()); g2.closePath(); g2.clip();
-    const fg = g2.createLinearGradient(x + tile / 2 - gx * tile / 2, y + tile / 2 - gy * tile / 2, x + tile / 2 + gx * tile / 2, y + tile / 2 + gy * tile / 2); fg.addColorStop(0, south ? "#a8977c" : "#95856e"); fg.addColorStop(1, south ? "#5d5046" : "#7a6b58"); g2.fillStyle = fg; g2.fillRect(x - 6, y - 6, tile + 12, tile + 12);
-    g2.strokeStyle = "rgba(48,38,30,.38)"; g2.lineWidth = 2; for (let k = 0; k < 5; k++) { const yy = y + 8 + k * 12 + prnd() * 4; g2.beginPath(); g2.moveTo(x - 2, yy); for (let s = 1; s <= 4; s++) g2.lineTo(x + s * tile / 4, yy + (prnd() - 0.5) * 6); g2.stroke(); }
-    g2.strokeStyle = "rgba(255,240,210,.22)"; g2.lineWidth = 1.6; for (let k = 0; k < 4; k++) { const xx = x + 6 + prnd() * (tile - 12), yy = y + 6 + prnd() * (tile - 20); g2.beginPath(); g2.moveTo(xx, yy); g2.lineTo(xx + (prnd() - 0.5) * 8, yy + 9 + prnd() * 8); g2.stroke(); }
-    g2.fillStyle = "rgba(92,122,58,.55)"; for (let k = 0; k < 6; k++) { g2.beginPath(); g2.ellipse(x + prnd() * tile, y + 3 + prnd() * 14, 6 + prnd() * 6, 3 + prnd() * 3, 0, 0, TAU); g2.fill(); } g2.restore(); }
+  // cliff faces + stairs from the owner's "Terrain Tileset - Cliff & Height Transition" sheet (art/world/cliff/*.png, cut by hand; top-down 3/4, not isometric)
+  const CL = (n) => sprites["cliff_" + n], WALLS = ["wall_a", "wall_b", "wall_c"].map(CL).filter(Boolean), CAPS = ["cap_a", "cap_b", "cap_c"].map(CL).filter(Boolean), STAIRS = ["stairs_a", "stairs_b", "stairs_c"].map(CL).filter(Boolean), haveArt = WALLS.length === 3 && STAIRS.length === 3;
+  const lowerAt = (c, r, dx, dy) => { const nc = c + dx, nr = r + dy; if (!inb(nc, nr)) return false; const j = at(nc, nr), i = at(c, r); return land(j) && !ramp[j] && elev[j] < elev[i]; };
+  const faces = new Map();   // cliff tile -> which sides drop away
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) if (cliff[at(c, r)]) { const f = { S: lowerAt(c, r, 0, 1), W: lowerAt(c, r, -1, 0), E: lowerAt(c, r, 1, 0), N: lowerAt(c, r, 0, -1) }; f.front = f.S || (!f.W && !f.E && !f.N && (lowerAt(c, r, -1, 1) || lowerAt(c, r, 1, 1))); faces.set(at(c, r), f); }
+  const NW = 53, USE0 = 8, USE1 = 236, shadeBand = (x, y, w, h, a) => { g2.fillStyle = `rgba(22,14,8,${a})`; g2.fillRect(x, y, w, h); };
+  if (haveArt) {
+    const hStrip = (img) => img.height;   // wall strips are ~53 px tall = one tile; slices are NW px wide (one tile), taken from the strip's interior so its own end shading never shows
+    for (let r = 0; r < rows; r++) { let seg = null, used = 0;   // runs of front-facing tiles read as one continuous wall: consecutive tiles take consecutive slices of the same strip
+      for (let c = 0; c < cols; c++) { const f = faces.get(at(c, r)); if (!f || !f.front) { seg = null; continue; }
+        if (!seg || seg.off + used * NW + NW > USE1) { seg = { img: WALLS[Math.floor(prnd() * 3)], off: USE0 + Math.floor(prnd() * 40) }; used = 0; } const sx = seg.off + used * NW; used++;
+        g2.drawImage(seg.img, sx, 0, NW, hStrip(seg.img), c * tile, r * tile, tile, tile);
+        if (f.W) g2.drawImage(CAPS[(c + r) % 3], 0, 0, CAPS[(c + r) % 3].width, CAPS[(c + r) % 3].height, c * tile - 6, (r + 1) * tile - CAPS[(c + r) % 3].height * 1.2, CAPS[(c + r) % 3].width * 1.2, CAPS[(c + r) % 3].height * 1.2);
+        if (f.E) { g2.save(); g2.translate((c + 1) * tile + 6, 0); g2.scale(-1, 1); const cp = CAPS[(c + r + 1) % 3]; g2.drawImage(cp, 0, 0, cp.width, cp.height, 0, (r + 1) * tile - cp.height * 1.2, cp.width * 1.2, cp.height * 1.2); g2.restore(); } }
+    }
+    for (const [i, f] of faces) { const c = i % cols, r = (i / cols) | 0; if (f.front) continue;   // side-only and back-only edges
+      if (f.W || f.E) { const st = WALLS[(c * 3 + r) % 3], wd = 28, x = f.W ? c * tile : (c + 1) * tile - wd; for (let k = 0; k < 2; k++) g2.drawImage(st, 20 + ((c * 31 + k * 57) % 150), 16, 23, 36, x, r * tile + k * 32, wd, 32); shadeBand(x, r * tile, wd, tile, 0.22); shadeBand(f.W ? x : x + wd - 3, r * tile, 3, tile, 0.3); }
+      else { g2.strokeStyle = "rgba(40,52,22,.55)"; g2.lineWidth = 4; g2.lineCap = "round"; g2.beginPath(); g2.moveTo(c * tile + 4, r * tile + 8 + prnd() * 4); g2.lineTo((c + 1) * tile - 4, r * tile + 8 + prnd() * 4); g2.stroke(); }   // a plateau's back edge: nothing of the wall shows from the south, only a dark grass lip
+    }
+    for (const R of RAMPS) { R.stairs = []; for (let c = R.c0; c <= R.c1; c++) for (let r = R.r0; r <= R.r1; r++) if (elev[at(c, r)] > elev[at(c, r + 1)] && land(at(c, r + 1))) { const st = STAIRS[(c - R.c0) % 3]; g2.drawImage(st, c * tile - 1, r * tile - 2, tile + 2, tile + 2); R.stairs.push([c, r]); break; } }   // stairs sit on the last higher row of the ramp, one tile wide each
+  } else for (const [i] of faces) { const c = i % cols, r = (i / cols) | 0; g2.fillStyle = "#6e6050"; g2.fillRect(c * tile, r * tile, tile, tile); }   // art missing (loader could not read art/world/cliff): flat rock so the map still reads
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const i = at(c, r); if (!land(i) || cliff[i]) continue; for (const [ox, oy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) { const j = inb(c + ox, r + oy) ? at(c + ox, r + oy) : -1; if (j < 0 || !cliff[j] || elev[j] <= elev[i]) continue;   // foot shadow of a cliff on the lower tile
     const x = c * tile, y = r * tile, ax = ox > 0 ? x + tile : ox < 0 ? x : x + tile / 2, ay = oy > 0 ? y + tile : oy < 0 ? y : y + tile / 2, gr = g2.createLinearGradient(ax, ay, ax - ox * 34, ay - oy * 34);
     gr.addColorStop(0, "rgba(20,14,8,.42)"); gr.addColorStop(1, "rgba(20,14,8,0)"); g2.fillStyle = gr; g2.fillRect(x, y, tile, tile); } }
   // ---- reachability (BFS over the FINAL blocked grid from the entry): every landmark must be reachable, and walkable pockets that are not are counted
   const seen = new Uint8Array(cols * rows), q = [at(entries.s.c, entries.s.r)]; seen[q[0]] = 1; for (let h = 0; h < q.length; h++) { const i = q[h], c = i % cols, r = (i / cols) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nc = c + dx, nr = r + dy; if (!inb(nc, nr)) continue; const j = at(nc, nr); if (!seen[j] && !blocked[j]) { seen[j] = 1; q.push(j); } } }
-  const LAND = [["ford", 16, 27], ["north bank", 14, 22], ["terrace-2 west", 10, 14], ["terrace-2 east", 27, 15], ["ridge crest", 16, 6], ["mesa top", 25, 38], ["glade (hollow floor)", 6, 40], ["south meadow", 16, 40], ["east bank", 26, 31]].map(([id, c, r]) => ({ id, c, r, ok: !!seen[at(c, r)], elev: elev[at(c, r)] }));
+  const LAND = [["ford", 16, 27], ["north bank", 14, 22], ["terrace-2 west", 10, 14], ["terrace-2 east", 27, 15], ["ridge crest", 16, 6], ["mesa top", 25, 38], ["glade (hollow floor)", 6, 41], ["south meadow", 16, 40], ["east bank", 26, 31]].map(([id, c, r]) => ({ id, c, r, ok: !!seen[at(c, r)], elev: elev[at(c, r)] }));
   let open = 0, pockets = 0; const pocketTiles = []; for (let i = 0; i < cols * rows; i++) if (!blocked[i]) { open++; if (!seen[i]) { pockets++; pocketTiles.push([i % cols, (i / cols) | 0]); } }
   for (const [pc, pr] of pocketTiles) blocked[at(pc, pr)] = 1;   // walkable fringe tiles sealed inside the forest wall (not reachable from any landmark): blocked so nothing can spawn or be stranded there; counted in the report
-  const stat = { tiles: cols * rows, open: open - pockets, reachable: q.length, sealedPockets: pockets, landmarks: LAND, ramps: RAMPS.map((R) => R.id), props: props.length, trees: treeProps.length, cliffTiles: cliff.reduce((a, b) => a + b, 0), spriteKinds: used.size, recolourVariants: [...used].filter((n) => /filter|brightness|hue/.test(n)).length, missing: [...missing], groves: GROVES.map((g) => ({ id: g.id, family: g.fam, ways: [...new Set(g.ways)], trees: treeProps.filter((p) => p.grove === g.id).length })), byTerrain: Object.fromEntries([...new Set(tiles)].map((t) => [t, tiles.reduce((a, b) => a + (b === t ? 1 : 0), 0)])) };
+  const stat = { tiles: cols * rows, open: open - pockets, reachable: q.length, sealedPockets: pockets, landmarks: LAND, ramps: RAMPS.map((R) => ({ id: R.id, stairs: (R.stairs || []).length })), cliffArt: haveArt, props: props.length, trees: treeProps.length, cliffTiles: cliff.reduce((a, b) => a + b, 0), spriteKinds: used.size, recolourVariants: [...used].filter((n) => /filter|brightness|hue/.test(n)).length, missing: [...missing], groves: GROVES.map((g) => ({ id: g.id, family: g.fam, ways: [...new Set(g.ways)], trees: treeProps.filter((p) => p.grove === g.id).length })), byTerrain: Object.fromEntries([...new Set(tiles)].map((t) => [t, tiles.reduce((a, b) => a + (b === t ? 1 : 0), 0)])) };
   const col2 = (h) => lite(h), grass = { [T.GRASS]: [col2(col[0]), colb[0], 5], [T.MEADOW]: [col2(col[1]), colb[1], 5], [T.FOREST]: [col2(col[10]), colb[10], 3], [T.BANK]: [col2(col[6]), colb[6], 2] };   // denser + taller blades (grassH) that bend with the wind
   return {
     areaId: FOREST_ID, zone: null, biome: "forest_test", mood: "Benchmark forest", noMobs: false, cols, rows, tile, width: W, height: H, ground, water: bakeWater(tiles, FOREST_DIM, { types: { water: T.WATER, shallow: T.SHALLOW, pond: T.POND }, seed: 4, look: "clear" }), tiles, blocked, props, home: null, claim: null, exits, entries, spawn: entries.s, fishSpots: [],
