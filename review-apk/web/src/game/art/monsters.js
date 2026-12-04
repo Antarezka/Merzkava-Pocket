@@ -33,7 +33,20 @@ function fitSprite(spr, dw, dh) {
   if (m.size >= 4) m.clear();   // zoom / adaptive-scale changes: keep only the recent sizes
   const step = (src) => { let cur = src, cw = src.width, ch = src.height; while (cw / 2 > tw) { const nw = Math.max(tw, Math.round(cw / 2)), nh = Math.max(th, Math.round(ch / 2)), cc = createCanvas(nw, nh), x = cc.getContext("2d"); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high"; x.drawImage(cur, 0, 0, nw, nh); cur = cc; cw = nw; ch = nh; }
     const out = createCanvas(tw, th), ox = out.getContext("2d"); ox.imageSmoothingEnabled = true; ox.imageSmoothingQuality = "high"; ox.drawImage(cur, 0, 0, tw, th); return out; };
-  f = { img: step(spr.img), white: step(spr.white) }; m.set(th, f); return f;
+  f = { img: step(spr.img), white: step(spr.white), tw, th, imgM: null, whiteM: null }; m.set(th, f); return f;
+}
+const flipOf = (src) => { const cc = createCanvas(src.width, src.height), x = cc.getContext("2d"); x.translate(src.width, 0); x.scale(-1, 1); x.drawImage(src, 0, 0); return cc; };
+/** device-space blit of a pre-scaled portrait leaning by `lean` px at its top and squashed by `dz` px: horizontal strips, each shifted by whole pixels and copied 1:1, so Skia keeps its aligned-copy fast path (a rotated / scaled drawImage costs ~4x more); the feet stay planted */
+function blitStrips(c, img, X, Y, tw, th, lean, dz) {
+  const x0 = Math.round(X - tw / 2);
+  if (Math.abs(lean) < 0.5 && Math.abs(dz) < 0.5) { c.drawImage(img, x0, Math.round(Y - th)); return; }
+  const n = Math.max(3, Math.min(9, Math.round(th / 16))), sh = Math.ceil(th / n);
+  for (let i = 0; i < n; i++) { const s0 = i * sh, h2 = Math.min(sh + 1, th - s0); if (h2 <= 0) break; const f = 1 - (s0 + h2 / 2) / th; c.drawImage(img, 0, s0, tw, h2, Math.round(x0 + lean * f), Math.round(Y - th + s0 - dz * f), tw, h2); }
+}
+/** ground shadow of a calm monster (no spawn / death animation): shared by the batched shadow pass and the per-monster fallback */
+export function monsterShadow(spr, s) {
+  const art = ART[s.art] || { face: 1 }, k = Math.min(s.h / spr.h, (s.h * 2.0) / spr.w), w = spr.w * k, h = spr.h * k, tt = s.t + s.id * 3.1, lift = (LIFT[s.art] || 0) * (s.h / (ART[s.art]?.h || s.h)), hop = Math.abs(Math.sin(tt * 8.4)) * (s.mv || 0);
+  return { x: s.x, y: s.y - 2, rx: w * 0.4, ry: Math.max(5, h * 0.09), a: 0.28 * (1 - hop * 0.35 - (lift ? 0.3 : 0)) };
 }
 
 const ease = (k) => k * k * (3 - 2 * k), back = (k) => 1 + 2.7 * Math.pow(k - 1, 3) + 1.7 * Math.pow(k - 1, 2);
@@ -54,9 +67,19 @@ export function drawMonster(c, spr, s) {
   let alpha = 1; const born = s.born ?? 1;
   if (born < 1) { const e = Math.max(0, back(Math.min(1, born))); sx *= 0.5 + 0.5 * e; sy *= 0.5 + 0.5 * e; alpha = Math.min(1, born * 2.2); }
   const d = s.dead || 0; if (d > 0) { const e = ease(d); sy *= 1 - 0.72 * e; sx *= 1 + 0.22 * e; rot += 0.35 * e; oy += 6 * e; alpha *= 1 - d * d; }
-  // ground shadow
-  c.save(); c.globalAlpha = 0.28 * alpha * (1 - hop * 0.35 - (lift ? 0.3 : 0)); c.fillStyle = "#1a1424"; c.beginPath(); c.ellipse(s.x, s.y - 2, w * 0.4 * (0.9 + 0.1 * sy) * (1 + 0.1 * d), Math.max(5, h * 0.09), 0, 0, 6.2832); c.fill(); c.restore();
+  // ground shadow (skipped when the batched shadow pass already drew it)
+  if (!s.sh) { c.save(); c.globalAlpha = 0.28 * alpha * (1 - hop * 0.35 - (lift ? 0.3 : 0)); c.fillStyle = "#1a1424"; c.beginPath(); c.ellipse(s.x, s.y - 2, w * 0.4 * (0.9 + 0.1 * sy) * (1 + 0.1 * d), Math.max(5, h * 0.09), 0, 0, 6.2832); c.fill(); c.restore(); }
   if (alpha <= 0.01) return;
+  if (s.tx !== undefined && !(sw >= 0 && sw <= 1) && !(s.hit > 0) && born >= 1 && d === 0) {   // calm monster (walking / idle): aligned strip blit in device space, same lean + squash as the transform below
+    const fit = fitSprite(spr, w * s.ds, h * s.ds);
+    if (fit) {
+      const fl = (s.face || 1) * (art.face || 1), tw = fit.tw, th = fit.th, X = Math.round(s.x * s.ds + s.tx), Y = Math.round((s.y + oy) * s.ds + s.ty), lean = fl * rot * th, dz = (sy - 1) * th, flip = fl < 0;
+      c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "low";
+      blitStrips(c, flip ? (fit.imgM || (fit.imgM = flipOf(fit.img))) : fit.img, X, Y, tw, th, lean, dz);
+      if (s.flash > 0.02) { c.globalAlpha = Math.min(0.85, s.flash * 0.9); blitStrips(c, flip ? (fit.whiteM || (fit.whiteM = flipOf(fit.white))) : fit.white, X, Y, tw, th, lean, dz); }
+      c.restore(); return;
+    }
+  }
   c.save(); c.globalAlpha = alpha; c.translate(s.x, s.y + oy); c.scale((s.face || 1) * (art.face || 1), 1); c.translate(ox, 0); c.rotate(rot); c.scale(sx, sy);
   const fit = fitSprite(spr, w * (s.ds || 1), h * (s.ds || 1));   // pre-scaled once to the pixel size it is drawn at (V20-PERF-05): the per-frame blit is ~1:1, so the cheap filter is enough
   if (fit) { c.imageSmoothingQuality = "low"; c.drawImage(fit.img, -w / 2, -h, w, h); if (s.flash > 0.02) { c.globalAlpha = alpha * Math.min(0.85, s.flash * 0.9); c.drawImage(fit.white, -w / 2, -h, w, h); } }

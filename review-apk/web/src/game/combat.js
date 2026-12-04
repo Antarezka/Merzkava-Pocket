@@ -5,7 +5,7 @@ import { statsOf, pointsOf, NODE_COST } from "./data/progression.js";
 import { offerExtraction, resolveExtraction, elementOf, gateOf, cult } from "./data/realms.js";
 import { SKILL, CLASS, skillRec, usable, ownsClass, rollBooks, addBooks, qiCost } from "./data/skills.js";
 import { buildRig, drawMob } from "./art/mobs.js";
-import { drawMonster, monsterSprite, topOf } from "./art/monsters.js";
+import { drawMonster, monsterSprite, monsterShadow, topOf } from "./art/monsters.js";
 import { zoneById, AREA_NAMES, isHunting } from "./data/areas.js";
 import { KINDS, tickAuto, useSlot, autoRec } from "./auto.js";
 import { PRS, foeStrength, prsEnv, drawPressure, drawPressureGround } from "./pressure.js";
@@ -398,12 +398,22 @@ export class Grinder {
       const spr = monsterSprite(m.sp), sz = spr ? sizeOf(m.sp) : TIER_SIZE[m.sp.tier], atk = (T - m.swingAt) / 0.55, hit = clamp(1 - (T - m.hitAt) / 0.35, 0, 1);
       if (!d && m.sp.tier === "boss") { c.save(); c.globalAlpha = 0.28 + Math.sin(T * 3) * 0.08; c.strokeStyle = "#ff6a5a"; c.lineWidth = 5; c.beginPath(); c.ellipse(m.x, m.y - 4, sz * 0.62, sz * 0.18, 0, 0, 6.3); c.stroke(); c.restore(); }
       else if (!d && m.sp.tier === "sub") { c.save(); c.globalAlpha = 0.32 + Math.sin(T * 2.4) * 0.08; c.strokeStyle = "#f2d889"; c.lineWidth = 3.5; c.beginPath(); c.ellipse(m.x, m.y - 3, sz * 0.5, sz * 0.14, 0, 0, 6.3); c.stroke(); c.restore(); }
-      const st = { x: m.x, y: m.y, face: m.face, t: m.t, id: m.id, mv: m.mv, swing: atk >= 0 && atk <= 1 ? atk : -1, hit, flash: m.flash, born: m.born, dead: d ? clamp((T - d.t0) / 0.8, 0, 1) : 0, art: m.sp.art, ds: ds };
+      const st = { x: m.x, y: m.y, face: m.face, t: m.t, id: m.id, mv: m.mv, swing: atk >= 0 && atk <= 1 ? atk : -1, hit, flash: m.flash, born: m.born, dead: d ? clamp((T - d.t0) / 0.8, 0, 1) : 0, art: m.sp.art, ds: ds, tx: -e.cam.x * ds, ty: -e.cam.y * ds, sh: !d && spr && m.born >= 1 ? 1 : 0 };
       if (spr) drawMonster(c, spr, { ...st, h: sz }); else drawMob(c, this._rig(m.sp), { ...st, sz });
     } });
     const z = e.zoom || 1, pd = 170, x0 = e.cam.x - pd, x1 = e.cam.x + e.vw / z + pd, y0 = e.cam.y - pd, y1 = e.cam.y + e.vh / z + pd + 120, vis = (m) => m.x >= x0 && m.x <= x1 && m.y >= y0 && m.y <= y1;   // view culling (radius activity)
     for (const d of this.dying) if (vis(d.m)) out.push(one(d.m, d)); for (const m of this.mobs) if (vis(m)) out.push(one(m, null));
     this.nVis = out.length; return out;
+  }
+  /** ground shadows of every calm visible monster in a few batched paths (one fill per alpha bucket) instead of one save/ellipse/restore per monster; spawning / dying monsters keep their own shadow */
+  drawMobShadows(c) {
+    const e = this.e, z = e.zoom || 1, pd = 170, x0 = e.cam.x - pd, x1 = e.cam.x + e.vw / z + pd, y0 = e.cam.y - pd, y1 = e.cam.y + e.vh / z + pd + 120, B = [new Path2D(), new Path2D(), new Path2D(), new Path2D(), new Path2D()], used = [0, 0, 0, 0, 0];
+    for (const m of this.mobs) {
+      if (m.x < x0 || m.x > x1 || m.y < y0 || m.y > y1 || m.born < 1) continue; const spr = monsterSprite(m.sp); if (!spr) continue;
+      const sd = monsterShadow(spr, { x: m.x, y: m.y, t: m.t, id: m.id, mv: m.mv, art: m.sp.art, h: sizeOf(m.sp) }), bi = Math.max(0, Math.min(4, Math.round((1 - sd.a / 0.28) / 0.65 * 4)));   // bucket by how much the hop / hover lightens it
+      const p = B[bi]; p.moveTo(sd.x + sd.rx, sd.y); p.ellipse(sd.x, sd.y, sd.rx, sd.ry, 0, 0, 6.2832); used[bi] = 1;
+    }
+    c.save(); c.fillStyle = "#1a1424"; for (let i = 0; i < 5; i++) if (used[i]) { c.globalAlpha = 0.28 * (1 - i * 0.1625); c.fill(B[i]); } c.restore();
   }
   /** per-monster HP bars, drawn above everything: small for ordinary mobs, wider gold-framed for sub bosses, large ornate for bosses */
   drawBars(c) {
