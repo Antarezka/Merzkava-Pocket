@@ -73,13 +73,11 @@ export function buildForestTestWorld(sprites, o = {}) {
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const x = c + 0.5, y = r + 0.5; let dm = 9; for (const P of TRAIL) for (let i = 0; i + 1 < P.length; i++) dm = Math.min(dm, seg(P[i][0], P[i][1], P[i + 1][0], P[i + 1][1], x, y)); const i = at(c, r);
     if (dm < 2.2) resv[i] = 1; if (dm < 0.9 && !isWet(tiles[i]) && tiles[i] !== T.FOREST && tiles[i] !== T.BANK) tiles[i] = (r >= rows - 4 && Math.abs(x - 16) < 2.6) ? T.ROAD : T.DIRT; }
   for (const R of RAMPS) for (let r = R.r0 - 1; r <= R.r1 + 1; r++) for (let c = R.c0 - 1; c <= R.c1 + 1; c++) if (inb(c, r)) resv[at(c, r)] = 1;
-  for (let i = 0; i < cols * rows; i++) if (ramp[i] && !isWet(tiles[i]) && tiles[i] !== T.FOREST && tiles[i] !== T.ROAD) tiles[i] = T.DIRT;   // a ramp is a worn dirt slope
   for (let r = rows - 4; r < rows; r++) for (let c = 13; c <= 19; c++) { tiles[at(c, r)] = T.ROAD; resv[at(c, r)] = 1; }
   // ---- cliffs: a higher land tile with a lower land neighbour (8-neighbourhood, so nothing slips through a corner) that is not inside a ramp; the tile itself becomes the (blocked) rock face
   const N8 = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
   for (let r = 1; r < rows - 1; r++) for (let c = 1; c < cols - 1; c++) { const i = at(c, r); if (!land(i) || ramp[i]) continue;
     for (const [dx, dy] of N8) { const j = at(c + dx, r + dy); if (land(j) && !ramp[j] && elev[j] < elev[i]) { cliff[i] = 1; break; } } }
-  for (let i = 0; i < cols * rows; i++) if (cliff[i] && tiles[i] !== T.ROAD) { if (tiles[i] !== T.DIRT) tiles[i] = T.DIRT; }
   for (let i = 0; i < cols * rows; i++) { const t = tiles[i]; if (t === T.WATER || t === T.POND || t === T.FOREST || cliff[i]) blocked[i] = 1; }
   // ---- props
   let uid = 90000; const used = new Set(), missing = new Set(), bySprite = {};
@@ -142,6 +140,10 @@ export function buildForestTestWorld(sprites, o = {}) {
   const faces = new Map();   // cliff tile -> which sides drop away
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) if (cliff[at(c, r)]) { const f = { S: lowerAt(c, r, 0, 1), W: lowerAt(c, r, -1, 0), E: lowerAt(c, r, 1, 0), N: lowerAt(c, r, 0, -1) }; f.front = f.S || (!f.W && !f.E && !f.N && (lowerAt(c, r, -1, 1) || lowerAt(c, r, 1, 1))); faces.set(at(c, r), f); }
   const NW = 53, USE0 = 8, USE1 = 236, shadeBand = (x, y, w, h, a) => { g2.fillStyle = `rgba(22,14,8,${a})`; g2.fillRect(x, y, w, h); };
+  const soft = (x, y, w, h, axis, fade, paint) => { const s = createCanvas(Math.ceil(w), Math.ceil(h)), sx = s.getContext("2d"), L = axis === "x" ? s.width : s.height; paint(sx, s.width, s.height);   // paints a band on a scratch canvas, feathers its two ends along `axis`, stamps it on the ground: no per-tile seams, no hard ends
+    sx.globalCompositeOperation = "destination-in"; const m = axis === "x" ? sx.createLinearGradient(0, 0, L, 0) : sx.createLinearGradient(0, 0, 0, L), f = Math.min(0.5, fade / L); m.addColorStop(0, "rgba(0,0,0,0)"); m.addColorStop(f, "#000"); m.addColorStop(1 - f, "#000"); m.addColorStop(1, "rgba(0,0,0,0)"); sx.fillStyle = m; sx.fillRect(0, 0, s.width, s.height); g2.drawImage(s, x, y); };
+  const runsOf = (pred, alongX, fn) => { const A = alongX ? cols : rows, B = alongX ? rows : cols; for (let b = 0; b < B; b++) { let a0 = -1; for (let a = 0; a <= A; a++) { const on = a < A && pred(alongX ? a : b, alongX ? b : a); if (on && a0 < 0) a0 = a; if (!on && a0 >= 0) { fn(alongX ? a0 : b, alongX ? b : a0, a - a0); a0 = -1; } } } };
+  const backs = new Set();
   if (haveArt) {
     const hStrip = (img) => img.height;   // wall strips are ~53 px tall = one tile; slices are NW px wide (one tile), taken from the strip's interior so its own end shading never shows
     for (let r = 0; r < rows; r++) { let seg = null, used = 0;   // runs of front-facing tiles read as one continuous wall: consecutive tiles take consecutive slices of the same strip
@@ -153,13 +155,15 @@ export function buildForestTestWorld(sprites, o = {}) {
     }
     for (const [i, f] of faces) { const c = i % cols, r = (i / cols) | 0; if (f.front) continue;   // side-only and back-only edges
       if (f.W || f.E) { const st = WALLS[(c * 3 + r) % 3], wd = 28, x = f.W ? c * tile : (c + 1) * tile - wd; for (let k = 0; k < 2; k++) g2.drawImage(st, 20 + ((c * 31 + k * 57) % 150), 16, 23, 36, x, r * tile + k * 32, wd, 32); shadeBand(x, r * tile, wd, tile, 0.22); shadeBand(f.W ? x : x + wd - 3, r * tile, 3, tile, 0.3); }
-      else { g2.strokeStyle = "rgba(40,52,22,.55)"; g2.lineWidth = 4; g2.lineCap = "round"; g2.beginPath(); g2.moveTo(c * tile + 4, r * tile + 8 + prnd() * 4); g2.lineTo((c + 1) * tile - 4, r * tile + 8 + prnd() * 4); g2.stroke(); }   // a plateau's back edge: nothing of the wall shows from the south, only a dark grass lip
+      else backs.add(i);   // a plateau's back edge: nothing of the wall shows from the south - only the ledge's own shade, painted below as one feathered band per run
     }
     for (const R of RAMPS) { R.stairs = []; for (let c = R.c0; c <= R.c1; c++) for (let r = R.r0; r <= R.r1; r++) if (elev[at(c, r)] > elev[at(c, r + 1)] && land(at(c, r + 1))) { const st = STAIRS[(c - R.c0) % 3]; g2.drawImage(st, c * tile - 1, r * tile - 2, tile + 2, tile + 2); R.stairs.push([c, r]); break; } }   // stairs sit on the last higher row of the ramp, one tile wide each
   } else for (const [i] of faces) { const c = i % cols, r = (i / cols) | 0; g2.fillStyle = "#6e6050"; g2.fillRect(c * tile, r * tile, tile, tile); }   // art missing (loader could not read art/world/cliff): flat rock so the map still reads
-  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const i = at(c, r); if (!land(i) || cliff[i]) continue; for (const [ox, oy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) { const j = inb(c + ox, r + oy) ? at(c + ox, r + oy) : -1; if (j < 0 || !cliff[j] || elev[j] <= elev[i]) continue;   // foot shadow of a cliff on the lower tile
-    const x = c * tile, y = r * tile, ax = ox > 0 ? x + tile : ox < 0 ? x : x + tile / 2, ay = oy > 0 ? y + tile : oy < 0 ? y : y + tile / 2, gr = g2.createLinearGradient(ax, ay, ax - ox * 34, ay - oy * 34);
-    gr.addColorStop(0, "rgba(20,14,8,.42)"); gr.addColorStop(1, "rgba(20,14,8,0)"); g2.fillStyle = gr; g2.fillRect(x, y, tile, tile); } }
+  runsOf((c, r) => backs.has(at(c, r)), true, (c, r, n) => soft(c * tile, r * tile - 2, n * tile, tile * 0.55, "x", 30, (x, w, h) => { const gr = x.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, "rgba(30,40,14,.34)"); gr.addColorStop(0.3, "rgba(30,40,14,.15)"); gr.addColorStop(1, "rgba(30,40,14,0)"); x.fillStyle = gr; x.fillRect(0, 0, w, h); x.fillStyle = "rgba(235,230,150,.16)"; x.fillRect(0, 5, w, 2); }));   // the lip sits on the tile's top edge (the drop is hidden behind the plateau from this camera): a soft dark ledge line fading inward plus a faint sun-catch just under it
+  for (const [ox, oy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {   // foot shadow of a cliff on the lower tile beside it: one band per run along the wall, ends feathered so it never stops on a tile edge
+    const D = 36, shaded = (c, r) => { const i = at(c, r); if (!land(i) || cliff[i]) return false; const nc = c + ox, nr = r + oy; if (!inb(nc, nr)) return false; const j = at(nc, nr); return !!cliff[j] && elev[j] > elev[i]; };
+    runsOf(shaded, oy !== 0, (c, r, n) => { const horiz = oy !== 0, w = horiz ? n * tile : D, h = horiz ? D : n * tile, x0 = horiz ? c * tile : (ox < 0 ? c * tile : (c + 1) * tile - D), y0 = horiz ? (oy < 0 ? r * tile : (r + 1) * tile - D) : r * tile;
+      soft(x0, y0, w, h, horiz ? "x" : "y", 22, (x, W2, H2) => { const gr = horiz ? (oy < 0 ? x.createLinearGradient(0, 0, 0, 34) : x.createLinearGradient(0, H2, 0, H2 - 34)) : (ox < 0 ? x.createLinearGradient(0, 0, 34, 0) : x.createLinearGradient(W2, 0, W2 - 34, 0)); gr.addColorStop(0, "rgba(20,14,8,.42)"); gr.addColorStop(1, "rgba(20,14,8,0)"); x.fillStyle = gr; x.fillRect(0, 0, W2, H2); }); }); }
   // ---- reachability (BFS over the FINAL blocked grid from the entry): every landmark must be reachable, and walkable pockets that are not are counted
   const seen = new Uint8Array(cols * rows), q = [at(entries.s.c, entries.s.r)]; seen[q[0]] = 1; for (let h = 0; h < q.length; h++) { const i = q[h], c = i % cols, r = (i / cols) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nc = c + dx, nr = r + dy; if (!inb(nc, nr)) continue; const j = at(nc, nr); if (!seen[j] && !blocked[j]) { seen[j] = 1; q.push(j); } } }
   const LAND = [["ford", 16, 27], ["north bank", 14, 22], ["terrace-2 west", 10, 14], ["terrace-2 east", 27, 15], ["ridge crest", 16, 6], ["mesa top", 25, 38], ["glade (hollow floor)", 6, 41], ["south meadow", 16, 40], ["east bank", 26, 31]].map(([id, c, r]) => ({ id, c, r, ok: !!seen[at(c, r)], elev: elev[at(c, r)] }));
