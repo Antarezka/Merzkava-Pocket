@@ -66,6 +66,8 @@ export function bakeWater(tiles, dim, o = {}) {
     const e = smoothstep(0.5, 0.56, f) * (1 - smoothstep(0.6, 0.7, f)); edgeIm.data[k4] = P.rim[0]; edgeIm.data[k4 + 1] = P.rim[1]; edgeIm.data[k4 + 2] = P.rim[2]; edgeIm.data[k4 + 3] = Math.round(255 * e * (0.55 + 0.45 * nb2));
   }
   bedX.putImageData(bedIm, 0, 0); lipX.putImageData(lipIm, 0, 0); edgeX.putImageData(edgeIm, 0, 0); tintC.getContext("2d").putImageData(tintIm, 0, 0);
+  const sx0 = new Int16Array(lh).fill(32767), sx1 = new Int16Array(lh).fill(-1);   // per baked row: first / last column that holds water or bank lip (+ margin) - lets the per-frame compose skip the rest of the screen
+  for (let y = by0; y <= by1; y++) { const o = y * lw; for (let x = bx0; x <= bx1; x++) if (M[o + x] > 0.01 || lipIm.data[(o + x) * 4 + 3] > 2) { if (x < sx0[y]) sx0[y] = x; sx1[y] = x; } if (sx1[y] >= 0) { sx0[y] = Math.max(0, sx0[y] - 4); sx1[y] = Math.min(lw - 1, sx1[y] + 4); } }
   const rnd = mulberry32(seed * 7919 + 13), area = n * tile * tile / (S * S), inWater = (x, y, min = 0.95) => { x |= 0; y |= 0; return x > 0 && y > 0 && x < lw && y < lh && M[y * lw + x] > min; };
   // --- 1. the bed: pebbles and stones (drawn only where the bed exists), a few darker hollows
   bedX.globalCompositeOperation = "source-atop";
@@ -97,14 +99,18 @@ export function bakeWater(tiles, dim, o = {}) {
   }
   // --- seaweed clumps (swayed every frame)
   const weeds = []; for (let i = 0, N = Math.round(area / 3200); i < N; i++) { const x = bx0 + rnd() * (bx1 - bx0), y = by0 + rnd() * (by1 - by0); if (!inWater(x, y, 0.98)) continue; const d = D8[(y | 0) * lw + (x | 0)]; if (d < 0.3 || d > 0.95) continue; weeds.push({ x: x * S, y: y * S, h: 16 + rnd() * 22, n: 3 + ((rnd() * 3) | 0), ph: rnd() * TAU, sp: 0.8 + rnd() * 0.7 }); }
-  return { S, base: bed, lip, tex: [causticTexture(160, 26, seed + 101), causticTexture(192, 40, seed + 202)], weeds, box: { x0: (c0 - 2) * tile, y0: (r0 - 2) * tile, x1: (c1 + 3) * tile, y1: (r1 + 3) * tile }, pal: P, buf: null, bw: 0, bh: 0 };
+  return { S, base: bed, lip, tex: [causticTexture(160, 26, seed + 101), causticTexture(192, 40, seed + 202)], weeds, box: { x0: (c0 - 2) * tile, y0: (r0 - 2) * tile, x1: (c1 + 3) * tile, y1: (r1 + 3) * tile }, pal: P, buf: null, bw: 0, bh: 0, span: { x0: sx0, x1: sx1 } };
 }
 
 /** called at the start of drawWater: bank lip -> bed + volume (+ seaweed, caustics) -> rim line */
 export function drawWaterLayers(c, world, time, view) {
   const wt = world.water; if (!wt) return; const b = wt.box; if (view.x1 < b.x0 || view.x0 > b.x1 || view.y1 < b.y0 || view.y0 > b.y1) return;
   const k = 1 / S, X0 = Math.max(view.x0, 0), Y0 = Math.max(view.y0, 0), X1 = Math.min(view.x1, world.width), Y1 = Math.min(view.y1, world.height); if (X1 - X0 <= 2 || Y1 - Y0 <= 2) return;
-  const sx = Math.floor(X0 * k), sy = Math.floor(Y0 * k), bw = Math.ceil(X1 * k) - sx + 1, bh = Math.ceil(Y1 * k) - sy + 1, ox = sx * S, oy = sy * S, maxW = wt.base.width, maxH = wt.base.height;   // everything is aligned to the baked grid
+  let sx = Math.floor(X0 * k), sy = Math.floor(Y0 * k), bw = Math.ceil(X1 * k) - sx + 1, bh = Math.ceil(Y1 * k) - sy + 1; const maxW = wt.base.width, maxH = wt.base.height;   // everything is aligned to the baked grid
+  { const sp = wt.span; let ya = -1, yb = -1, xa = 1e9, xb = -1; for (let y = sy, ye = Math.min(sy + bh, maxH); y < ye; y++) { if (sp.x1[y] < 0) continue; if (ya < 0) ya = y; yb = y; if (sp.x0[y] < xa) xa = sp.x0[y]; if (sp.x1[y] > xb) xb = sp.x1[y]; }
+    if (ya < 0 || xb < sx || xa > sx + bw) return;   // no water or bank lip on screen: nothing to compose (exactly what the full-screen compose would have drawn: transparent)
+    const nx = Math.max(sx, xa), ny = Math.max(sy, ya), ex = Math.min(sx + bw - 1, xb), ey = Math.min(sy + bh - 1, yb); sx = nx; sy = ny; bw = ex - nx + 1; bh = ey - ny + 1; }   // only the bounding box of the visible water is composed
+  const ox = sx * S, oy = sy * S;
   // 1. bank lip straight onto the map (cheap bilinear blits: the water is soft by design)
   const q = c.imageSmoothingQuality; c.imageSmoothingQuality = "low";
   c.drawImage(wt.lip, sx, sy, Math.min(bw, maxW - sx), Math.min(bh, maxH - sy), ox, oy, Math.min(bw, maxW - sx) * S, Math.min(bh, maxH - sy) * S);

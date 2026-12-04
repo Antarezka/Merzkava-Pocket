@@ -86,16 +86,16 @@ export function drawSilShadow(c, img, x, y, w, h, sun, len = 0.5) {
 export function drawGrass(c, world, time, view) {
   const T = world.tile, g = world.grass; if (!g) return; const cols = world.cols, rows = world.rows, c0 = Math.max(0, Math.floor(view.x0 / T)), c1 = Math.min(cols - 1, Math.floor(view.x1 / T)), r0 = Math.max(0, Math.floor(view.y0 / T)), r1 = Math.min(rows - 1, Math.floor(view.y1 / T) + 1);
   const paths = {}, gh = world.grassH || 1;   // grassH: taller blades that bend further (V20-TEST-02 forest map); 1 = every other map, unchanged
-  c.save(); c.lineCap = "round"; c.lineWidth = 1.7 * (0.7 + 0.3 * gh); c.globalAlpha = 0.62;
+  c.save(); c.globalAlpha = 0.62; const hw = 0.85 * (0.7 + 0.3 * gh), tw = hw * 0.38;   // blade = one thin filled shape (base half-width hw, a little narrower at the tip) instead of a round-capped stroke: same look at this size, about half the raster cost (V20-PERF-05 micro-benchmark 9.7 -> 4.6 ms per 1800 blades)
   for (let r = r0; r <= r1; r++) for (let cc = c0; cc <= c1; cc++) {
     const spec = g[world.tiles[r * cols + cc]]; if (!spec) continue;
     for (let i = 0; i < spec[2]; i++) {
       const px = (cc + hh(cc, r, i * 7 + 1)) * T, py = (r + hh(cc, r, i * 7 + 2)) * T, h = (9 + hh(cc, r, i * 7 + 3) * 8) * gh, wd = windAt(px, py, time), lean = (0.3 + 0.7 * wd) * 6.5 * (0.6 + 0.4 * gh), col = spec[hh(cc, r, i * 7 + 4) < 0.5 ? 0 : 1];
       const p = paths[col] || (paths[col] = new Path2D());
-      for (let b = -1; b <= 1; b++) { const bx = px + b * 3.2, tip = bx + b * 3 + lean * (0.8 + 0.2 * b) + Math.sin(time * 2.6 + px * 0.2 + b) * 0.8; p.moveTo(bx, py); p.quadraticCurveTo(bx + b * 1.5 + lean * 0.35, py - h * 0.55, tip, py - h + Math.abs(b) * 2); }
+      for (let b = -1; b <= 1; b++) { const bx = px + b * 3.2, tip = bx + b * 3 + lean * (0.8 + 0.2 * b) + Math.sin(time * 2.6 + px * 0.2 + b) * 0.8, cx = bx + b * 1.5 + lean * 0.35, cy = py - h * 0.55, ty = py - h + Math.abs(b) * 2; p.moveTo(bx - hw, py); p.quadraticCurveTo(cx - hw * 0.8, cy, tip - tw, ty); p.lineTo(tip + tw, ty); p.quadraticCurveTo(cx + hw * 0.8, cy, bx + hw, py); }
     }
   }
-  for (const col in paths) { c.strokeStyle = col; c.stroke(paths[col]); }
+  for (const col in paths) { c.fillStyle = col; c.fill(paths[col]); }
   c.restore();
 }
 

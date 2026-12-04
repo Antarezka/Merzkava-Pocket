@@ -60,7 +60,7 @@ export class Bench {
     const res = this._result(); this.result = res; this._end("done"); this.panel?.showResult(res); this._done?.(res); this._done = null;
   }
   _end(why) {
-    const e = this.e, g = this.g, h = g.hero, st = g.st; this._obs?.disconnect(); this._obs = null;
+    const e = this.e, g = this.g, h = g.hero, st = g.st; this._obs?.disconnect(); this._obs = null; e.prof = null;
     if (this.saved) { h.hp = Math.min(st.maxHp, this.saved.hp); h.qi = this.saved.qi; g.rnd = this.saved.rnd || Math.random; }
     g.clearMobs(); g.target = null; g.atkT = 0; e.player.path = []; this.active = false; this.state = why; this.tok = 0;
     if (why !== "done") { this._done?.(null); this._done = null; } this.panel?.refresh();
@@ -163,6 +163,7 @@ export class Bench {
   _begin() {
     const e = this.e, cap = Math.ceil((this.cfg.duration + 5) * 130); this._rec = { n: 0, ms: new Float32Array(cap), tu: new Float32Array(cap), td: new Float32Array(cap), ta: new Float32Array(cap), t: new Float32Array(cap) };
     this.c0 = { ...this.c0, spawned: 0, kills: 0, swings: 0, dodged: 0, hits: 0, dmg: 0, floor: 0, basic: 0, casts: {} }; this.cnt = { n: 0, alive: 0, aliveMin: 1e9, aliveMax: 0, tok: 0, tokMax: 0, vis: 0, visMax: 0, fx: 0, fxMax: 0 };
+    e.prof = { n: 0, l: 0, t: {}, sync: !!this.cfg.profSync };   // per-phase draw timing for this run (engine._draw), cleared in _end
     this._lt = { n: 0, ms: 0, max: 0 }; this._hp = []; this._hT = 0; this._cT = 0; this.began = { dpr: e.dpr, cw: e.cv.width, ch: e.cv.height, weather: e.weather.name, hour: e._hour(), fps: e.opts?.fps, quality: e.opts?.quality, autoScale: e.opts?.autoScale !== false, heap: performance.memory?.usedJSHeapSize || 0 };
   }
   /** engine loop, every presented frame: ms = rAF interval, tu / td = JS update / draw-call time (0 unless Show FPS or a run is on) */
@@ -189,10 +190,11 @@ export class Bench {
     const js = new Float32Array(n), rest = new Float32Array(n); for (let i = 0; i < n; i++) { js[i] = R.tu[i] + R.td[i]; rest[i] = Math.max(0, R.ms[i] - js[i]); }
     const k = this.cnt, ht = this._hp, drops = ht.reduce((a, v, i) => a + (i && ht[i - 1] - v > 524288 ? 1 : 0), 0), grow = ht.reduce((a, v, i) => a + (i && v > ht[i - 1] ? v - ht[i - 1] : 0), 0);
     const jsS = stat(js, n), pass = min1 >= 59.5, r2 = (v) => Math.round(v * 100) / 100;
+    const pf = e.prof, phases = pf && pf.n ? Object.fromEntries(Object.entries(pf.t).map(([k2, v]) => [k2, r2(v / pf.n)]).sort((a, b2) => b2[1] - a[1])) : null;
     return {
       task: "V20-TEST-03", when: new Date().toISOString(), config: { ...c, rotation: ROT }, env: { ...this.began, canvas: [e.cv.width, e.cv.height], ua: navigator.userAgent, heapApi: !!performance.memory },
       seconds: r2(sec), frames: n, fps: { avg: r2(n / Math.max(0.001, sec)), min1s: min1, low1pct: r2(low1) }, frameMs: { ...stat(ms, n), p90: r2(pct(sorted, 0.9)), p999: r2(pct(sorted, 0.999)) },
-      slow: { gt16_7: cnt(16.7), gt20: cnt(20), gt33_4: cnt(33.4), gt50: cnt(50) }, jsMs: { update: stat(R.tu, n), draw: stat(R.td, n), benchAi: stat(R.ta, n), total: jsS, rest: stat(rest, n) },
+      slow: { gt16_7: cnt(16.7), gt20: cnt(20), gt33_4: cnt(33.4), gt50: cnt(50) }, drawPhasesMs: phases, jsMs: { update: stat(R.tu, n), draw: stat(R.td, n), benchAi: stat(R.ta, n), total: jsS, rest: stat(rest, n) },
       headroom: { budgetMs: 16.67, jsP99Ms: jsS.p99, marginMs: r2(16.67 - jsS.p99), note: "JS only (update + draw-call recording); raster / compositor sit in 'rest'. Informational: the safe margin is to be derived from device data." },
       crowd: { target: c.count, alive: { avg: k.n ? r2(k.alive / k.n) : 0, min: k.aliveMin === 1e9 ? 0 : k.aliveMin, max: k.aliveMax }, windups: { avg: k.n ? r2(k.tok / k.n) : 0, max: k.tokMax }, visible: { avg: k.n ? r2(k.vis / k.n) : 0, max: k.visMax }, fxLive: { avg: k.n ? r2(k.fx / k.n) : 0, max: k.fxMax }, ...this.c0 },
       longTasks: { count: this._lt.n, totalMs: r2(this._lt.ms), maxMs: r2(this._lt.max) }, heap: { samples: ht.length, startMB: r2((this.began.heap || 0) / 1048576), endMB: ht.length ? r2(ht[ht.length - 1] / 1048576) : 0, collections: drops, approxAllocMBps: sec ? r2(grow / 1048576 / sec) : 0 },

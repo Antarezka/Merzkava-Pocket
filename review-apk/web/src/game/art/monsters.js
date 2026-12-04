@@ -26,6 +26,16 @@ export function loadMonsterArt(base, species) {
 }
 export const monsterSprite = (sp) => { const s = store.get(keyOf(sp)); return s && s !== "loading" ? s : null; };
 
+/** display-size copy of a portrait (+ its white flash twin), made by halving steps with the high-quality filter and cached per pixel height; null when the sprite is drawn near its own size */
+function fitSprite(spr, dw, dh) {
+  const th = Math.round(dh), tw = Math.round(dw); if (tw < 6 || th < 6 || tw > spr.w * 0.8) return null;
+  const m = spr.fit || (spr.fit = new Map()); let f = m.get(th); if (f) return f;
+  if (m.size >= 4) m.clear();   // zoom / adaptive-scale changes: keep only the recent sizes
+  const step = (src) => { let cur = src, cw = src.width, ch = src.height; while (cw / 2 > tw) { const nw = Math.max(tw, Math.round(cw / 2)), nh = Math.max(th, Math.round(ch / 2)), cc = createCanvas(nw, nh), x = cc.getContext("2d"); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high"; x.drawImage(cur, 0, 0, nw, nh); cur = cc; cw = nw; ch = nh; }
+    const out = createCanvas(tw, th), ox = out.getContext("2d"); ox.imageSmoothingEnabled = true; ox.imageSmoothingQuality = "high"; ox.drawImage(cur, 0, 0, tw, th); return out; };
+  f = { img: step(spr.img), white: step(spr.white) }; m.set(th, f); return f;
+}
+
 const ease = (k) => k * k * (3 - 2 * k), back = (k) => 1 + 2.7 * Math.pow(k - 1, 3) + 1.7 * Math.pow(k - 1, 2);
 
 /** s = { x, y (feet), h (world height), face (+1 moving right), t, id, mv (0..1), swing (-1 | 0..1), hit (0..1), flash (0..1), born (0..1), dead (0..1), art } */
@@ -48,8 +58,9 @@ export function drawMonster(c, spr, s) {
   c.save(); c.globalAlpha = 0.28 * alpha * (1 - hop * 0.35 - (lift ? 0.3 : 0)); c.fillStyle = "#1a1424"; c.beginPath(); c.ellipse(s.x, s.y - 2, w * 0.4 * (0.9 + 0.1 * sy) * (1 + 0.1 * d), Math.max(5, h * 0.09), 0, 0, 6.2832); c.fill(); c.restore();
   if (alpha <= 0.01) return;
   c.save(); c.globalAlpha = alpha; c.translate(s.x, s.y + oy); c.scale((s.face || 1) * (art.face || 1), 1); c.translate(ox, 0); c.rotate(rot); c.scale(sx, sy);
-  c.imageSmoothingQuality = "high"; c.drawImage(spr.img, -w / 2, -h, w, h);
-  if (s.flash > 0.02) { c.globalAlpha = alpha * Math.min(0.85, s.flash * 0.9); c.drawImage(spr.white, -w / 2, -h, w, h); }
+  const fit = fitSprite(spr, w * (s.ds || 1), h * (s.ds || 1));   // pre-scaled once to the pixel size it is drawn at (V20-PERF-05): the per-frame blit is ~1:1, so the cheap filter is enough
+  if (fit) { c.imageSmoothingQuality = "low"; c.drawImage(fit.img, -w / 2, -h, w, h); if (s.flash > 0.02) { c.globalAlpha = alpha * Math.min(0.85, s.flash * 0.9); c.drawImage(fit.white, -w / 2, -h, w, h); } }
+  else { c.imageSmoothingQuality = "high"; c.drawImage(spr.img, -w / 2, -h, w, h); if (s.flash > 0.02) { c.globalAlpha = alpha * Math.min(0.85, s.flash * 0.9); c.drawImage(spr.white, -w / 2, -h, w, h); } }
   c.restore();
 }
 /** top of the body (world y) - used to place HP bars */
