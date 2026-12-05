@@ -37,7 +37,7 @@ function fitSprite(spr, dw, dh) {
 }
 const flipOf = (src) => { const cc = createCanvas(src.width, src.height), x = cc.getContext("2d"); x.translate(src.width, 0); x.scale(-1, 1); x.drawImage(src, 0, 0); return cc; };
 /** device-space blit of a pre-scaled portrait leaning by `lean` px at its top and squashed by `dz` px: horizontal strips, each shifted by whole pixels and copied 1:1, so Skia keeps its aligned-copy fast path (a rotated / scaled drawImage costs ~4x more); the feet stay planted */
-function blitStrips(c, img, X, Y, tw, th, lean, dz) {
+export function blitStrips(c, img, X, Y, tw, th, lean, dz) {
   const x0 = Math.round(X - tw / 2);
   if (Math.abs(lean) < 0.5 && Math.abs(dz) < 0.5) { c.drawImage(img, x0, Math.round(Y - th)); return; }
   const n = Math.max(3, Math.min(9, Math.round(th / 16))), sh = Math.ceil(th / n);
@@ -45,18 +45,42 @@ function blitStrips(c, img, X, Y, tw, th, lean, dz) {
 }
 /** ground shadow of a calm monster (no spawn / death animation): shared by the batched shadow pass and the per-monster fallback */
 export function monsterShadow(spr, s) {
-  const art = ART[s.art] || { face: 1 }, k = Math.min(s.h / spr.h, (s.h * 2.0) / spr.w), w = spr.w * k, h = spr.h * k, tt = s.t + s.id * 3.1, lift = (LIFT[s.art] || 0) * (s.h / (ART[s.art]?.h || s.h)), hop = Math.abs(Math.sin(tt * 8.4)) * (s.mv || 0);
+  const art = ART[s.art] || { face: 1 }, k = Math.min(s.h / spr.h, (s.h * 2.0) / spr.w), w = spr.w * k, h = spr.h * k, tt = s.t + s.id * 3.1, lift = (LIFT[s.art] || 0) * (s.h / (ART[s.art]?.h || s.h)), G = gaitOf(s.art), hop = Math.abs(Math.sin(tt * G.f * (0.8 + 0.4 * (s.mv || 0)))) * (s.mv || 0) * G.hop;
   return { x: s.x, y: s.y - 2, rx: w * 0.4, ry: Math.max(5, h * 0.09), a: 0.28 * (1 - hop * 0.35 - (lift ? 0.3 : 0)) };
 }
+
+/** MOB MOTION RULE (owner, 5 Dec): every normal mob has its own gait (no two look-alike families), walk speed changes the step rate, and bosses / sub-bosses are never static - they always breathe heavily, shift weight and pulse. f = step rate (rad/s), rot = lean per step, hop = vertical bounce (x1 = the old default), sq = squash per step, lat = sideways sway px, bob = hover bob px, bf/ba = breathing rate (rad/s) / depth, sw = idle sway.
+ Breathing reference (owner video, measured): ~1.1 Hz, about +-1.2 % of the body height. */
+export const GAIT = {
+  waddle:   { f: 8.4, rot: 0.045, hop: 1.0, sq: 0.028, lat: 0.0, bob: 0, bf: 6.4, ba: 0.014, sw: 0.010 },
+  bound:    { f: 11.5, rot: 0.032, hop: 1.9, sq: 0.050, lat: 0.0, bob: 0, bf: 7.6, ba: 0.016, sw: 0.008 },
+  scuttle:  { f: 24, rot: 0.018, hop: 0.25, sq: 0.012, lat: 1.3, bob: 0, bf: 9.0, ba: 0.010, sw: 0.014 },
+  slither:  { f: 5.2, rot: 0.080, hop: 0.0, sq: 0.010, lat: 3.2, bob: 0, bf: 4.6, ba: 0.016, sw: 0.020 },
+  squelch:  { f: 6.0, rot: 0.0, hop: 0.7, sq: 0.130, lat: 0.0, bob: 0, bf: 5.2, ba: 0.040, sw: 0.0 },
+  stomp:    { f: 4.4, rot: 0.020, hop: 0.45, sq: 0.040, lat: 0.0, bob: 0, bf: 4.2, ba: 0.014, sw: 0.006 },
+  glide:    { f: 3.4, rot: 0.030, hop: 0.0, sq: 0.020, lat: 0.8, bob: 5, bf: 5.0, ba: 0.018, sw: 0.016 },
+  flutter:  { f: 15, rot: 0.050, hop: 0.0, sq: 0.020, lat: 0.0, bob: 7, bf: 9.5, ba: 0.014, sw: 0.020 },
+  stride:   { f: 7.2, rot: 0.028, hop: 0.7, sq: 0.020, lat: 0.0, bob: 0, bf: 6.6, ba: 0.013, sw: 0.010 },
+  sway:     { f: 3.0, rot: 0.060, hop: 0.0, sq: 0.015, lat: 1.6, bob: 0, bf: 4.0, ba: 0.020, sw: 0.024 },
+  stiffhop: { f: 5.0, rot: 0.010, hop: 2.4, sq: 0.050, lat: 0.0, bob: 0, bf: 4.8, ba: 0.010, sw: 0.004 },
+};
+export const gaitOf = (artId) => GAIT[ART[artId]?.gait] || GAIT.waddle;
+/** art ids that have no gait of their own (must stay empty: tested by the bench report) */
+export const gaitMissing = () => Object.keys(ART).filter((k) => !GAIT[ART[k].gait]);
 
 const ease = (k) => k * k * (3 - 2 * k), back = (k) => 1 + 2.7 * Math.pow(k - 1, 3) + 1.7 * Math.pow(k - 1, 2);
 
 /** s = { x, y (feet), h (world height), face (+1 moving right), t, id, mv (0..1), swing (-1 | 0..1), hit (0..1), flash (0..1), born (0..1), dead (0..1), art } */
 export function drawMonster(c, spr, s) {
   const art = ART[s.art] || { face: 1 }, k = Math.min(s.h / spr.h, (s.h * 2.0) / spr.w), w = spr.w * k, h = spr.h * k, tt = s.t + s.id * 3.1, mv = s.mv || 0, lift = (LIFT[s.art] || 0) * (s.h / (ART[s.art]?.h || s.h));
-  const hover = lift ? lift + Math.sin(tt * 3.2) * 4 : 0, hop = Math.abs(Math.sin(tt * 8.4)) * mv;
-  let sx = 1 + Math.sin(tt * 2.2 + 1) * -0.012, sy = 1 + Math.sin(tt * 2.2) * 0.026, rot = Math.sin(tt * 1.3) * 0.012, ox = 0, oy = -hop * Math.min(7, h * 0.07) * (lift ? 0 : 1) - hover;
-  rot += Math.sin(tt * 8.4) * 0.045 * mv; sy *= 1 + (0.028 * Math.cos(tt * 16.8)) * mv;
+  const G = gaitOf(s.art), big = s.tier === "boss" || s.tier === "sub", ph = tt * G.f * (0.8 + 0.4 * mv), sn = Math.sin(ph);   // step phase: walking faster steps faster
+  const hover = lift ? lift + Math.sin(tt * 3.2) * 4 + G.bob * Math.sin(ph * 0.5) : (G.bob ? G.bob * (1 + Math.sin(ph * 0.5)) : 0), hop = Math.abs(sn) * mv * G.hop;
+  // idle: breathing + weight shift (a boss / sub-boss breathes slower and deeper, shifts its weight and pulses every few seconds - never static)
+  const bf = big ? G.bf * 0.5 : G.bf, ba = big ? G.ba * 2.2 : G.ba, pulse = big ? 1 + 0.9 * Math.max(0, Math.sin(tt * 1.25)) ** 6 : 1;
+  const br = Math.sin(tt * bf);
+  let sx = 1 - br * ba * 0.45, sy = 1 + br * ba * pulse, rot = Math.sin(tt * (big ? 0.9 : 1.3)) * (big ? G.sw * 2 + 0.008 : G.sw), ox = G.lat ? G.lat * sn * (0.25 + 0.75 * mv) : 0, oy = -hop * Math.min(7, h * 0.07) * (lift ? 0 : 1) - hover;
+  if (big) oy -= Math.max(0, br) * h * 0.012;   // the chest rises on every breath
+  rot += sn * G.rot * mv; sy *= 1 + (G.sq * Math.cos(ph * 2)) * mv; if (G.sq > 0.1) sx *= 1 - (sy - 1) * 0.8;   // slimes keep their volume
   const sw = s.swing ?? -1;
   if (sw >= 0 && sw <= 1) {                              // wind-up -> lunge -> recover
     if (sw < 0.32) { const e = ease(sw / 0.32); ox -= 8 * e; rot -= 0.14 * e; sy *= 1 + 0.07 * e; sx *= 1 - 0.04 * e; }
@@ -73,10 +97,10 @@ export function drawMonster(c, spr, s) {
   if (s.tx !== undefined && !(sw >= 0 && sw <= 1) && !(s.hit > 0) && born >= 1 && d === 0) {   // calm monster (walking / idle): aligned strip blit in device space, same lean + squash as the transform below
     const fit = fitSprite(spr, w * s.ds, h * s.ds);
     if (fit) {
-      const fl = (s.face || 1) * (art.face || 1), tw = fit.tw, th = fit.th, X = Math.round(s.x * s.ds + s.tx), Y = Math.round((s.y + oy) * s.ds + s.ty), lean = fl * rot * th, dz = (sy - 1) * th, flip = fl < 0;
+      const fl = (s.face || 1) * (art.face || 1), tw = fit.tw, th = fit.th, X = Math.round(s.x * s.ds + s.tx), Y = Math.round((s.y + oy) * s.ds + s.ty), lean = fl * rot * th, dz = (sy - 1) * th, flip = fl < 0, XO = Math.round(fl * ox * s.ds);
       c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "low";
-      blitStrips(c, flip ? (fit.imgM || (fit.imgM = flipOf(fit.img))) : fit.img, X, Y, tw, th, lean, dz);
-      if (s.flash > 0.02) { c.globalAlpha = Math.min(0.85, s.flash * 0.9); blitStrips(c, flip ? (fit.whiteM || (fit.whiteM = flipOf(fit.white))) : fit.white, X, Y, tw, th, lean, dz); }
+      blitStrips(c, flip ? (fit.imgM || (fit.imgM = flipOf(fit.img))) : fit.img, X + XO, Y, tw, th, lean, dz);
+      if (s.flash > 0.02) { c.globalAlpha = Math.min(0.85, s.flash * 0.9); blitStrips(c, flip ? (fit.whiteM || (fit.whiteM = flipOf(fit.white))) : fit.white, X + XO, Y, tw, th, lean, dz); }
       c.restore(); return;
     }
   }

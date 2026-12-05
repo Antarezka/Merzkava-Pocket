@@ -9,18 +9,18 @@
 export const MAX_LEVEL = 666;   // player level cap (content - zones, monsters - currently ends at Lv 100)
 /** nominal body height in world px (hero = 118), native facing of the portrait (1 = looks right) and the fallback rig kind/tint */
 export const ART = {
-  green_slime: { h: 58, face: 1, kind: "slime", tint: "#7fcf7f" }, wild_boar: { h: 66, face: 1, kind: "beast", tint: "#8a6a50" }, wooden_spirit: { h: 86, face: 1, kind: "spirit", tint: "#a98a5a" },
-  forest_wolf: { h: 78, face: 1, kind: "beast", tint: "#9aa2ad" }, giant_spider: { h: 60, face: 1, kind: "critter", tint: "#5a4a60" }, bandit_thug: { h: 104, face: -1, kind: "spirit", tint: "#5a4a44" },
-  blood_boar: { h: 82, face: 1, kind: "beast", tint: "#6a4a4a" }, iron_fang_wolf: { h: 90, face: 1, kind: "beast", tint: "#6a7088" }, venomous_spider: { h: 72, face: 1, kind: "critter", tint: "#6a4a88" },
-  toxic_centipede: { h: 64, face: 1, kind: "critter", tint: "#5a4a7a" }, dire_wolf: { h: 98, face: -1, kind: "beast", tint: "#4a4a58" }, jade_serpent: { h: 104, face: -1, kind: "spirit", tint: "#7fd0c8" },
-  croc_dragon: { h: 84, face: 1, kind: "beast", tint: "#4a6a4a" }, stone_golem: { h: 126, face: 1, kind: "golem", tint: "#8a90a8" }, gale_crane: { h: 118, face: 1, kind: "critter", tint: "#e8e8f0" },
-  cave_demon: { h: 122, face: 1, kind: "spirit", tint: "#6a6aa0" }, spirit_serpent: { h: 108, face: -1, kind: "spirit", tint: "#aad8e8" }, lotus_leech: { h: 80, face: 1, kind: "beast", tint: "#4a6a4a" },
-  demonic_flower: { h: 92, face: 1, kind: "spirit", tint: "#7a4a8a" }, paper_revenant: { h: 120, face: 1, kind: "spirit", tint: "#3a4a7a" }, marsh_wisp_beast: { h: 116, face: 1, kind: "spirit", tint: "#6a7a9a" },
-  shrine_tanuki: { h: 92, face: 1, kind: "beast", tint: "#8a6a4a" }, soul_fox: { h: 84, face: 1, kind: "spirit", tint: "#d8d8f0" }, spirit_boar: { h: 90, face: 1, kind: "beast", tint: "#c8c4c0" },
-  stone_golem_dark: { h: 130, face: 1, kind: "golem", tint: "#4a5a7a" }, cultist_disciple: { h: 112, face: 1, kind: "spirit", tint: "#3a3a6a" }, rogue_cultist: { h: 116, face: 1, kind: "spirit", tint: "#4a3a5a" },
-  shadow_bandit: { h: 112, face: 1, kind: "spirit", tint: "#3a3a44" }, wooden_spirit_b: { h: 110, face: 1, kind: "spirit", tint: "#8a7a5a" }, fox_spirit: { h: 88, face: 1, kind: "spirit", tint: "#f0e8ee" },
-  vampire_bat: { h: 60, face: 1, kind: "critter", tint: "#4a4468" }, venomous_spider_b: { h: 80, face: 1, kind: "critter", tint: "#5a4a78" }, qilin: { h: 118, face: 1, kind: "beast", tint: "#bcd0f0" },
-  abyssal_slime: { h: 62, face: 1, kind: "slime", tint: "#5a78e8" }, celestial_fox: { h: 100, face: 1, kind: "spirit", tint: "#f4f4ff" },
+  green_slime: { h: 58, face: 1, kind: "slime", tint: "#7fcf7f", gait: "squelch" }, wild_boar: { h: 66, face: 1, kind: "beast", tint: "#8a6a50", gait: "bound" }, wooden_spirit: { h: 86, face: 1, kind: "spirit", tint: "#a98a5a", gait: "sway" },
+  forest_wolf: { h: 78, face: 1, kind: "beast", tint: "#9aa2ad", gait: "bound" }, giant_spider: { h: 60, face: 1, kind: "critter", tint: "#5a4a60", gait: "scuttle" }, bandit_thug: { h: 104, face: -1, kind: "spirit", tint: "#5a4a44", gait: "stride" },
+  blood_boar: { h: 82, face: 1, kind: "beast", tint: "#6a4a4a", gait: "bound" }, iron_fang_wolf: { h: 90, face: 1, kind: "beast", tint: "#6a7088", gait: "bound" }, venomous_spider: { h: 72, face: 1, kind: "critter", tint: "#6a4a88", gait: "scuttle" },
+  toxic_centipede: { h: 64, face: 1, kind: "critter", tint: "#5a4a7a", gait: "slither" }, dire_wolf: { h: 98, face: -1, kind: "beast", tint: "#4a4a58", gait: "bound" }, jade_serpent: { h: 104, face: -1, kind: "spirit", tint: "#7fd0c8", gait: "slither" },
+  croc_dragon: { h: 84, face: 1, kind: "beast", tint: "#4a6a4a", gait: "waddle" }, stone_golem: { h: 126, face: 1, kind: "golem", tint: "#8a90a8", gait: "stomp" }, gale_crane: { h: 118, face: 1, kind: "critter", tint: "#e8e8f0", gait: "flutter" },
+  cave_demon: { h: 122, face: 1, kind: "spirit", tint: "#6a6aa0", gait: "stomp" }, spirit_serpent: { h: 108, face: -1, kind: "spirit", tint: "#aad8e8", gait: "slither" }, lotus_leech: { h: 80, face: 1, kind: "beast", tint: "#4a6a4a", gait: "squelch" },
+  demonic_flower: { h: 92, face: 1, kind: "spirit", tint: "#7a4a8a", gait: "sway" }, paper_revenant: { h: 120, face: 1, kind: "spirit", tint: "#3a4a7a", gait: "stiffhop" }, marsh_wisp_beast: { h: 116, face: 1, kind: "spirit", tint: "#6a7a9a", gait: "glide" },
+  shrine_tanuki: { h: 92, face: 1, kind: "beast", tint: "#8a6a4a", gait: "waddle" }, soul_fox: { h: 84, face: 1, kind: "spirit", tint: "#d8d8f0", gait: "glide" }, spirit_boar: { h: 90, face: 1, kind: "beast", tint: "#c8c4c0", gait: "bound" },
+  stone_golem_dark: { h: 130, face: 1, kind: "golem", tint: "#4a5a7a", gait: "stomp" }, cultist_disciple: { h: 112, face: 1, kind: "spirit", tint: "#3a3a6a", gait: "stride" }, rogue_cultist: { h: 116, face: 1, kind: "spirit", tint: "#4a3a5a", gait: "stride" },
+  shadow_bandit: { h: 112, face: 1, kind: "spirit", tint: "#3a3a44", gait: "stride" }, wooden_spirit_b: { h: 110, face: 1, kind: "spirit", tint: "#8a7a5a", gait: "sway" }, fox_spirit: { h: 88, face: 1, kind: "spirit", tint: "#f0e8ee", gait: "bound" },
+  vampire_bat: { h: 60, face: 1, kind: "critter", tint: "#4a4468", gait: "flutter" }, venomous_spider_b: { h: 80, face: 1, kind: "critter", tint: "#5a4a78", gait: "scuttle" }, qilin: { h: 118, face: 1, kind: "beast", tint: "#bcd0f0", gait: "stride" },
+  abyssal_slime: { h: 62, face: 1, kind: "slime", tint: "#5a78e8", gait: "squelch" }, celestial_fox: { h: 100, face: 1, kind: "spirit", tint: "#f4f4ff", gait: "glide" },
 };
 export const ART_IDS = Object.keys(ART);
 
