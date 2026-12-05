@@ -27,6 +27,17 @@ const TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const pct = (sorted, q) => sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * q))] : 0;
 const stat = (arr, n) => { if (!n) return { mean: 0, p50: 0, p95: 0, p99: 0, max: 0 }; const a = Array.from(arr.subarray(0, n)).sort((x, y) => x - y); let s = 0; for (let i = 0; i < n; i++) s += a[i]; const r = (v) => Math.round(v * 100) / 100; return { mean: r(s / n), p50: r(pct(a, 0.5)), p95: r(pct(a, 0.95)), p99: r(pct(a, 0.99)), max: r(a[n - 1]) }; };
 
+/** fixed synthetic raster workload (scaled full-screen blit, 40 rotated sprites, 600 thin filled shapes, full-screen blend; flushed per iteration): the ms it takes is this machine's raster speed right now. Headless hosts differ by up to 1.5x between boots, so every result carries it and runs are compared in calibration units */
+function calibrate() {
+  const W = 412, H = 915, mk = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; }, cv = mk(W, H), c = cv.getContext("2d"), g = mk(1024, 1536), gx = g.getContext("2d");
+  gx.fillStyle = "#6a8f3a"; gx.fillRect(0, 0, 1024, 1536); for (let i = 0; i < 300; i++) { gx.fillStyle = `hsl(${60 + (i * 7) % 60},45%,${30 + (i * 13) % 25}%)`; gx.fillRect((i * 97) % 1000, (i * 193) % 1500, 24, 24); }
+  const sp = mk(130, 98), sx = sp.getContext("2d"); for (let i = 0; i < 30; i++) { sx.fillStyle = `hsl(${i * 30},55%,${30 + (i * 7) % 40}%)`; sx.beginPath(); sx.ellipse(20 + (i * 37) % 90, 15 + (i * 23) % 68, 14, 12, 0, 0, 6.3); sx.fill(); }
+  const P = new Path2D(); for (let i = 0; i < 600; i++) { const x = 10 + (i * 61) % 390, y = 40 + (i * 149) % 860; P.moveTo(x - 1, y); P.quadraticCurveTo(x + 2, y - 8, x + 4, y - 14); P.lineTo(x + 5, y - 14); P.quadraticCurveTo(x + 3, y - 8, x + 1, y); }
+  const it = () => { c.globalAlpha = 1; c.imageSmoothingQuality = "low"; c.drawImage(g, 0, 0, 1024, 1536, 0, 0, W, H);
+    for (let i = 0; i < 40; i++) { const x = 40 + (i * 53) % 330, y = 120 + (i * 97) % 760; c.save(); c.translate(x, y); c.rotate(Math.sin(i) * 0.045); c.drawImage(sp, -65, -98); c.restore(); }
+    c.globalAlpha = 0.62; c.fillStyle = "#7a9a3a"; c.fill(P); c.globalAlpha = 0.3; c.fillStyle = "#101820"; c.fillRect(0, 0, W, H); c.getImageData(0, 0, 1, 1); };
+  for (let i = 0; i < 6; i++) it(); const t0 = performance.now(); for (let i = 0; i < 30; i++) it(); return +((performance.now() - t0) / 30).toFixed(2);
+}
 export class Bench {
   constructor(engine) {
     this.e = engine; this.cfg = { ...BENCH }; this.state = "idle"; this.active = false; this.result = null; this.panel = null; this.live = { fps: 0, ms: 0 };
@@ -49,7 +60,7 @@ export class Bench {
     h.hp = st.maxHp; h.qi = st.qiCap; this._rnd = mulberry32(c.seed); g.rnd = this._rnd; this.pool = ROSTER.filter((sp) => sp.z === "z1" && sp.tier === "mob"); if (!this.pool.length) return false;
     this.t = -c.warm; this.state = "warm"; this.active = true; this.initial = true; this.spawnT = 0; this.tok = 0; this.scd = {}; this.gap = 0; this.ri = 0; this.dwell = 2; this.walk = false; this.wi = -1; this.fT = 0; this.fxB = 0;
     this.c0 = { spawned: 0, kills: 0, swings: 0, dodged: 0, hits: 0, dmg: 0, floor: 0, basic: 0, casts: {} }; this.cnt = { n: 0, alive: 0, aliveMin: 1e9, aliveMax: 0, tok: 0, tokMax: 0, vis: 0, visMax: 0, fx: 0, fxMax: 0 }; this.skipped = 0; this._ran = false;
-    this._wps(); this._flow(); this._rec = null; this._lt = { n: 0, ms: 0, max: 0 }; this._obs = null;
+    this.calibMs = calibrate(); this._wps(); this._flow(); this._rec = null; this._lt = { n: 0, ms: 0, max: 0 }; this._obs = null;
     try { this._obs = new PerformanceObserver((l) => { for (const x of l.getEntries()) { this._lt.n++; this._lt.ms += x.duration; this._lt.max = Math.max(this._lt.max, x.duration); } }); this._obs.observe({ entryTypes: ["longtask"] }); } catch { this._obs = null; }
     this.panel?.refresh(); return true;
   }
@@ -194,7 +205,7 @@ export class Bench {
     return {
       task: "V20-TEST-03", when: new Date().toISOString(), config: { ...c, rotation: ROT }, env: { ...this.began, canvas: [e.cv.width, e.cv.height], ua: navigator.userAgent, heapApi: !!performance.memory },
       seconds: r2(sec), frames: n, fps: { avg: r2(n / Math.max(0.001, sec)), min1s: min1, low1pct: r2(low1) }, frameMs: { ...stat(ms, n), p90: r2(pct(sorted, 0.9)), p999: r2(pct(sorted, 0.999)) },
-      slow: { gt16_7: cnt(16.7), gt20: cnt(20), gt33_4: cnt(33.4), gt50: cnt(50) }, drawPhasesMs: phases, jsMs: { update: stat(R.tu, n), draw: stat(R.td, n), benchAi: stat(R.ta, n), total: jsS, rest: stat(rest, n) },
+      slow: { gt16_7: cnt(16.7), gt20: cnt(20), gt33_4: cnt(33.4), gt50: cnt(50) }, calibMs: this.calibMs, drawPhasesMs: phases, jsMs: { update: stat(R.tu, n), draw: stat(R.td, n), benchAi: stat(R.ta, n), total: jsS, rest: stat(rest, n) },
       headroom: { budgetMs: 16.67, jsP99Ms: jsS.p99, marginMs: r2(16.67 - jsS.p99), note: "JS only (update + draw-call recording); raster / compositor sit in 'rest'. Informational: the safe margin is to be derived from device data." },
       crowd: { target: c.count, alive: { avg: k.n ? r2(k.alive / k.n) : 0, min: k.aliveMin === 1e9 ? 0 : k.aliveMin, max: k.aliveMax }, windups: { avg: k.n ? r2(k.tok / k.n) : 0, max: k.tokMax }, visible: { avg: k.n ? r2(k.vis / k.n) : 0, max: k.visMax }, fxLive: { avg: k.n ? r2(k.fx / k.n) : 0, max: k.fxMax }, ...this.c0 },
       longTasks: { count: this._lt.n, totalMs: r2(this._lt.ms), maxMs: r2(this._lt.max) }, heap: { samples: ht.length, startMB: r2((this.began.heap || 0) / 1048576), endMB: ht.length ? r2(ht[ht.length - 1] / 1048576) : 0, collections: drops, approxAllocMBps: sec ? r2(grow / 1048576 / sec) : 0 },
