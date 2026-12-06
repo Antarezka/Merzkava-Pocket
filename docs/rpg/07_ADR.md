@@ -39,3 +39,17 @@ Kini 1 hari = 30 menit nyata (asumsi Claude, bukan keputusan owner). Mempengaruh
 - **Konteks:** D-073/074: owner menyerahkan bingkai PNG (plat tombol baked).
 - **Keputusan:** wallpaper animasi di belakang jendela bingkai; `<button>` transparan di atas plat; pointer 2-ketuk; label hidup di plat kanan-bawah; teks lama plat dihapus dari gambar (inpainting).
 - **Akibat:** label tombol **tidak** bisa dilokalisasi tanpa mengganti gambar; kotak sentuh diukur dari gambar (jika gambar diganti, ukur ulang). **Status uji:** headless saja.
+
+## ADR-008 — Teknologi render lanjutan: Canvas 2D sekarang, WebGL2 bertahap, Rust/WASM ditunda — **PROPOSED** (gerbang perangkat, D-146)
+- **Konteks:** target 60 FPS (16,67 ms) selama seluruh survival 40-60 mob lalu 300 mob di acuan Galaxy A51 (~412x915 CSS px, DPR 2,625). Pengukuran headless (relatif saja): simulasi 0,5-1,9 ms vs gambar ~18-19 ms pada 300 mob; biaya ada di raster (drawImage berputar / berskala keluar dari blit sejajar Skia, 4-6x lebih mahal), bukan di JS.
+- **Opsi:** A Canvas 2D dioptimalkan (prescale, blit 1:1 integer, batch bayangan / strip) · B WebGL2 (satu atlas, quad ber-instance, pass digabung dalam shader, air flow-map) · C Rust/WASM untuk simulasi · D UI di WebGL.
+- **Keputusan:** A tetap jalur utama. B dipilih sebagai kandidat; dipasang **hanya bila** spike `glspike.js` di A51 mengalahkan A (frameMs p99 dan fpsEquiv pada n = 300 dan 600) dan pemulihan context-loss serta batas tekstur/atlas teruji; fallback A wajib tetap ada. C ditunda: ambang pemicu = simulasi p99 > ~4 ms pada kerumunan target atau ribuan entitas. D ditolak: UI tetap HTML/CSS/JS.
+- **Akibat untuk air (ADR-009):** frame air disimpan sebagai atlas sehingga bisa dibatch di Canvas 2D (blit 1:1) maupun WebGL2 tanpa menggambar ulang aset.
+- **Status uji:** spike belum pernah dijalankan; tidak ada klaim A51.
+
+## ADR-009 — Pengganti renderer air: frame PixelLab, gerbang kecocokan, lalu stress test — **PROPOSED** (D-144)
+- **Konteks:** renderer air lama (bake `art/water.js` + `animate.drawWater`) dihapus total atas perintah owner (`a75f69e`); `art/liquid.js` mengisi sementara dengan satu path datar.
+- **Keputusan:** frame air dibuat dengan alat PixelLab gratis dari target referensi (V20 6.11.1-6.11.2): sungai (arus mengikuti tikungan), pond / kolam tepi batu, cincin riak, busa garis air, kilau, wake, air terjun + plunge pool. Dimuat sebagai atlas, digambar lewat `art/liquid.js` (satu-satunya titik masuk). Gerbang berurutan: kecocokan render vs referensi → stress test 60/300 mob + pilihan batching/WebGL (ADR-008) → remapping area dengan lantai ukuran §19 → penerapan.
+- **Batas V19 §23/§25:** tanpa simulasi fluida; tiga lapisan (permukaan / volume / dasar) tetap terpisah; degradasi halus.
+- **Status:** langkah pembuatan frame **terblokir** (PixelLab MCP 401, Q-43).
+
