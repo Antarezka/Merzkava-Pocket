@@ -99,49 +99,6 @@ export function drawGrass(c, world, time, view) {
   c.restore();
 }
 
-import { drawWaterLayers } from "./water.js";
-// ------------------------------------------------------------------ water: flowing streaks, glints, ripple slots, lapping foam, lily pads
-export function drawWater(c, world, time, view) {
-  const T = world.tile, cols = world.cols, rows = world.rows, W = new Set(world.waterTypes || [4, 5, 7]), tiles = world.tiles, at = (cc, r) => (cc < 0 || r < 0 || cc >= cols || r >= rows ? -1 : tiles[r * cols + cc]), isW = (cc, r) => W.has(at(cc, r));
-  const c0 = Math.max(0, Math.floor(view.x0 / T) - 1), c1 = Math.min(cols - 1, Math.floor(view.x1 / T) + 1), r0 = Math.max(0, Math.floor(view.y0 / T) - 1), r1 = Math.min(rows - 1, Math.floor(view.y1 / T) + 1), fl = world.flow || [1, 0];
-  drawWaterLayers(c, world, time, view);   // bed + volume + caustics + rim (art/water.js), then the streaks / glints / ripples / foam below
-  c.save(); c.lineCap = "round"; c.lineJoin = "round"; const tint = world.waterHi || "235,248,245";
-  // 1. flowing streaks on a 128 x 52 lattice, positions advance along the flow
-  for (let cy = Math.floor(view.y0 / 52) - 1; cy <= Math.floor(view.y1 / 52) + 1; cy++) for (let cx = Math.floor(view.x0 / 128) - 2; cx <= Math.floor(view.x1 / 128) + 2; cx++) for (let i = 0; i < 2; i++) {
-    if (hh(cx, cy, i + 20) > 0.62) continue; const sp = 16 + hh(cx, cy, i + 21) * 34, len = 30 + hh(cx, cy, i + 22) * 46, ph = hh(cx, cy, i + 23) * TAU;
-    const bx = cx * 128 + hh(cx, cy, i + 24) * 128, by = cy * 52 + hh(cx, cy, i + 25) * 52, pond = at(Math.floor(bx / T), Math.floor(by / T)) === 7, mv = pond ? 0 : 1, d = ((time * sp * mv + hh(cx, cy, i + 26) * 600) % 300) - 70;
-    const x = bx + d * fl[0] + (pond ? Math.sin(time * 0.6 + ph) * 8 : 0), y = by + d * fl[1] + Math.sin(time * 0.9 + ph) * 2;
-    const a = isW(Math.floor((x - len / 2) / T), Math.floor(y / T)), b = isW(Math.floor((x + len / 2) / T), Math.floor(y / T)), m = isW(Math.floor(x / T), Math.floor(y / T)); if (!m) continue;
-    const fade = (a ? 1 : 0.35) * (b ? 1 : 0.35) * (0.55 + 0.45 * Math.sin(time * 1.1 + ph)); if (x < view.x0 - 80 || x > view.x1 + 80 || y < view.y0 - 20 || y > view.y1 + 20) continue;
-    c.strokeStyle = `rgba(${tint},${0.06 * fade})`; c.lineWidth = 5; c.beginPath(); c.moveTo(x - len / 2, y); c.quadraticCurveTo(x, y + 3 * Math.sin(time * 1.2 + ph), x + len / 2, y); c.stroke();
-    c.strokeStyle = `rgba(${tint},${0.34 * fade})`; c.lineWidth = 1.5; c.stroke();
-  }
-  // 2. per water tile: twinkling glints + expanding ripple slots + shoreline foam
-  for (let r = r0; r <= r1; r++) for (let cc = c0; cc <= c1; cc++) {
-    if (!isW(cc, r)) continue; const x0 = cc * T, y0 = r * T, t = at(cc, r), calm = t === 7 ? 1 : 0;
-    if (hh(cc, r, 5) < 0.7) { const per = 2.4 + hh(cc, r, 6) * 3, u = ((time + hh(cc, r, 7) * per * 4) / per) % 1; if (u < 0.34) { const k = Math.sin(u / 0.34 * Math.PI), gx = x0 + hh(cc, r, 8) * T, gy = y0 + hh(cc, r, 9) * T, s = 2 + 5 * k; c.strokeStyle = `rgba(255,255,240,${0.9 * k})`; c.lineWidth = 1.3; c.beginPath(); c.moveTo(gx - s, gy); c.lineTo(gx + s, gy); c.moveTo(gx, gy - s * 1.2); c.lineTo(gx, gy + s * 1.2); c.stroke(); c.fillStyle = `rgba(255,255,255,${k})`; c.beginPath(); c.arc(gx, gy, 1.3, 0, TAU); c.fill(); } }
-    if (hh(cc, r, 10) < (calm ? 0.28 : 0.1)) { const per = 3.4 + hh(cc, r, 11) * 2, u = ((time + hh(cc, r, 12) * per * 5) / per) % 1, rx = 3 + u * 24, gx = x0 + (0.2 + hh(cc, r, 13) * 0.6) * T, gy = y0 + (0.2 + hh(cc, r, 14) * 0.6) * T; c.strokeStyle = `rgba(${tint},${(1 - u) * 0.55})`; c.lineWidth = 1.4; c.beginPath(); c.ellipse(gx, gy, rx, rx * 0.4, 0, 0, TAU); c.stroke(); }
-    // shoreline foam: short broken dashes that lap in and out (never a continuous tile-aligned line, the ground bake is soft-edged)
-    const edges = [[0, -1, x0, y0, x0 + T, y0], [0, 1, x0, y0 + T, x0 + T, y0 + T], [-1, 0, x0, y0, x0, y0 + T], [1, 0, x0 + T, y0, x0 + T, y0 + T]];
-    for (let e = 0; e < 4; e++) {
-      const [dx, dy, ax, ay, bx, by] = edges[e]; if (isW(cc + dx, r + dy) || at(cc + dx, r + dy) === -1) continue;
-      for (let i = 0; i < 2; i++) {
-        const ph = hh(cc, r, 40 + e * 3 + i) * TAU, k = 0.5 + 0.5 * Math.sin(time * (calm ? 0.9 : 1.4) + ph), u = 0.18 + hh(cc, r, 50 + e * 3 + i) * 0.64, len = 9 + hh(cc, r, 60 + e * 3 + i) * 11;
-        const px = ax + (bx - ax) * u + dx * -(4 + 5 * k) - dx * 0, py = ay + (by - ay) * u + dy * -(4 + 5 * k), tx = dy ? 1 : 0, ty = dx ? 1 : 0;
-        c.strokeStyle = `rgba(255,255,255,${(calm ? 0.12 : 0.2) + 0.2 * k * (1 - 0.4 * k)})`; c.lineWidth = 1.8; c.beginPath(); c.moveTo(px - tx * len / 2, py - ty * len / 2); c.quadraticCurveTo(px + dy * 1.5, py + dx * 1.5 + Math.sin(time * 2 + ph) * 1.2, px + tx * len / 2, py + ty * len / 2); c.stroke();
-      }
-    }
-  }
-  // 3. foam slots around stepping stones
-  for (const pr of world.props) { if (pr.kind !== "river_rock" || !inView(pr, view, 60, 40, 60)) continue; const k = 0.5 + 0.5 * Math.sin(time * 1.8 + (pr.ph || pr.uid)); c.strokeStyle = `rgba(255,255,255,${0.25 + 0.3 * k})`; c.lineWidth = 2; c.beginPath(); c.ellipse(pr.x, pr.y - 3, pr.w * 0.42 + 3 * k, pr.w * 0.14 + 1.5 * k, 0, 0, TAU); c.stroke(); }
-  // 4. lily pads bob on ponds
-  for (const l of world.lilies || []) { if (l.x < view.x0 - 40 || l.x > view.x1 + 40 || l.y < view.y0 - 40 || l.y > view.y1 + 40) continue; c.save(); c.translate(l.x, l.y + Math.sin(time * 0.9 + l.ph) * 1.6); c.rotate(Math.sin(time * 0.5 + l.ph) * 0.12 + l.rot); c.scale(1, 0.48);
-    c.fillStyle = "#4f8f4e"; c.strokeStyle = "#2f5f3a"; c.lineWidth = 2; c.beginPath(); c.arc(0, 0, l.r, 0.45, TAU - 0.15); c.lineTo(0, 0); c.closePath(); c.fill(); c.stroke(); c.fillStyle = "rgba(255,255,255,.18)"; c.beginPath(); c.arc(-l.r * 0.2, -l.r * 0.25, l.r * 0.45, 0, TAU); c.fill();
-    if (l.flower) { c.fillStyle = "#f4b9d0"; c.strokeStyle = "#c06c8a"; c.lineWidth = 1.2; for (let i = 0; i < 6; i++) { c.save(); c.rotate(i / 6 * TAU); c.beginPath(); c.ellipse(0, -l.r * 0.32, l.r * 0.17, l.r * 0.34, 0, 0, TAU); c.fill(); c.stroke(); c.restore(); } c.fillStyle = "#f6dc7a"; c.beginPath(); c.arc(0, 0, l.r * 0.15, 0, TAU); c.fill(); }
-    c.restore(); }
-  c.restore();
-}
-
 // ------------------------------------------------------------------ falling leaves / petals / snow / embers (screen-wrapped, stateless)
 export function leafPath(c, s = 1) { c.beginPath(); c.moveTo(-6 * s, 0); c.quadraticCurveTo(-1 * s, -4.6 * s, 6.4 * s, -0.6 * s); c.quadraticCurveTo(0, 4.4 * s, -6 * s, 0); c.closePath(); }
 export function drawLeaf(c, x, y, rot, s, col, flip = 1) { c.save(); c.translate(x, y); c.rotate(rot); c.scale(flip, 1); c.fillStyle = col; leafPath(c, s); c.fill(); c.strokeStyle = "rgba(60,30,20,.45)"; c.lineWidth = 0.9; c.beginPath(); c.moveTo(-5 * s, 0); c.lineTo(5 * s, -0.4 * s); c.stroke(); c.restore(); }

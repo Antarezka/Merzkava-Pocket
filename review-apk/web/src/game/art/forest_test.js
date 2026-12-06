@@ -1,12 +1,11 @@
 // Forest Performance Test Map (V20-TEST-01) - a development / benchmark area in the REAL area pipeline (loader.areas.get("dev_forest")).
 // NOT MAP-02, NOT a production territory.  Same top-down painterly style as every other map (no isometric art): procedural ground bake + the existing world sprites.
 //   - elevation: per-tile height 0..3 (hollow / base / terrace / ridge), cliff tiles (blocked, painted rock faces on the ground bake), ramps (walkable slopes), banks, a sunken glade with a pond
-//   - river: T.WATER / T.SHALLOW tiles -> art/water.js bakeWater (animated by A.drawWater) with a ford + stepping stones
+//   - river: T.WATER / T.SHALLOW tiles -> art/liquid.js (legacy water deleted, replacement pending: see liquid.js) with a ford + stepping stones
 //   - colour-family groves (orange-red, olive green, crimson-plum-pink, gold-amber, plum-violet, deep green), each several related shades (sprite ways + a few recolour variants)
 //   - a reachability check (BFS from the entry) over the final blocked grid -> world.test.report
 // The map is a reference implementation of the 32 x 48 benchmark world; the larger (>= 4x area) benchmark world is a separate task (V20-TEST-04).
 import { createCanvas, mulberry32, fbm, TAU } from "./paint.js";
-import { bakeWater } from "./water.js";
 import { T, rgb, bakeGround, heightFor, WEED_PLANTS, FLOWER_PLANTS, REED_PLANTS } from "./world.js";
 import { swayOf } from "./animate.js";
 import { exitsOf, AREA_NAMES } from "../data/areas.js";
@@ -172,8 +171,8 @@ export function buildForestTestWorld(sprites, o = {}) {
   const stat = { tiles: cols * rows, open: open - pockets, reachable: q.length, sealedPockets: pockets, landmarks: LAND, ramps: RAMPS.map((R) => ({ id: R.id, stairs: (R.stairs || []).length })), cliffArt: haveArt, props: props.length, trees: treeProps.length, cliffTiles: cliff.reduce((a, b) => a + b, 0), spriteKinds: used.size, recolourVariants: [...used].filter((n) => /filter|brightness|hue/.test(n)).length, missing: [...missing], groves: GROVES.map((g) => ({ id: g.id, family: g.fam, ways: [...new Set(g.ways)], trees: treeProps.filter((p) => p.grove === g.id).length })), byTerrain: Object.fromEntries([...new Set(tiles)].map((t) => [t, tiles.reduce((a, b) => a + (b === t ? 1 : 0), 0)])) };
   const col2 = (h) => lite(h), grass = { [T.GRASS]: [col2(col[0]), colb[0], 5], [T.MEADOW]: [col2(col[1]), colb[1], 5], [T.FOREST]: [col2(col[10]), colb[10], 3], [T.BANK]: [col2(col[6]), colb[6], 2] };   // denser + taller blades (grassH) that bend with the wind
   return {
-    areaId: FOREST_ID, zone: null, biome: "forest_test", mood: "Benchmark forest", noMobs: false, cols, rows, tile, width: W, height: H, ground, water: bakeWater(tiles, FOREST_DIM, { types: { water: T.WATER, shallow: T.SHALLOW, pond: T.POND }, seed: 4, look: "clear" }), tiles, blocked, props, home: null, claim: null, exits, entries, spawn: entries.s, fishSpots: [],
-    terrainAt: (c, r) => tt(c, r), lilies, grass, grassH: 2.1, flow: [1, 0.18], waterTypes: [T.WATER, T.SHALLOW, T.POND], waterHi: "235,248,245",
+    areaId: FOREST_ID, zone: null, biome: "forest_test", mood: "Benchmark forest", noMobs: false, cols, rows, tile, width: W, height: H, ground, tiles, blocked, props, home: null, claim: null, exits, entries, spawn: entries.s, fishSpots: [],
+    terrainAt: (c, r) => tt(c, r), lilies, grass, grassH: 2.1, waterTypes: [T.WATER, T.SHALLOW, T.POND],
     amb: { mode: "leaf", leaves: ["#d9772b", "#c2501f", "#e8a44a", "#7f8c45", "#a3283a"], count: 22, shadow: 0.55, fog: 0, fogRgb: "255,230,210", tone: [40, 30, 16, 0.06] }, roadC: () => 16,
     elev, ramp, cliff, test: { id: "forest", name: "Forest Performance Test Map", dev: true, seed, report: stat, ford: FORD, river: rc, weather: "day", hour: 10.5, patrol: [[16, 41], [21, 42], [13, 37], [17, 33], [12, 42]], spawnRegions: [{ c0: 3, r0: 30, c1: 29, r1: 44 }, { c0: 3, r0: 18, c1: 29, r1: 24 }], arena: { c: 16, r: 40 } },
   };

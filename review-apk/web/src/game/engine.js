@@ -7,6 +7,7 @@ import { buildSheet, drawBreathing } from "./art/anim.js";
 import { drawHouse, drawFacility, drawConstructionSite, drawCart, drawMarker, facilityFootprint } from "./art/world.js";
 import { minuteOfDay } from "./data/clock.js";
 import * as A from "./art/animate.js";
+import { drawLiquid } from "./art/liquid.js";
 import { Grinder } from "./combat.js";
 import { Weather } from "./weather.js";
 import { Bench } from "./bench.js";
@@ -276,7 +277,7 @@ export class GameEngine {
     // the ground is a 1 px/unit bake shown at ~2.2x, so the cheap bilinear filter looks the same as "high" (max 3/255 per pixel, measured) but costs far less on a full-screen blit
     c.imageSmoothingQuality = "low"; c.drawImage(w.ground, cam.x, cam.y, vw, vh, cam.x, cam.y, vw, vh); c.imageSmoothingQuality = "high"; pm?.("ground");
     const view = { x0: cam.x, y0: cam.y, x1: cam.x + vw, y1: cam.y + vh }, sun = this.sun(), hidden = (pr) => this.isHidden(pr);
-    A.drawWater(c, w, this.time, view); pm?.("water"); A.drawGrass(c, w, this.time, view); pm?.("grass");
+    drawLiquid(c, w, this.time, view); pm?.("water"); A.drawGrass(c, w, this.time, view); pm?.("grass");
     // tile highlight for build mode
     if (this.ghost && w.claim) { const T = w.tile, cl = w.claim; c.save(); c.globalAlpha = 0.22; c.fillStyle = "#f2e08a"; c.fillRect(cl.c0 * T, cl.r0 * T, (cl.c1 - cl.c0 + 1) * T, (cl.r1 - cl.r0 + 1) * T); c.restore(); }
     // soft shadows on the ground: they follow the sun, sway with the canopy and fade at night
