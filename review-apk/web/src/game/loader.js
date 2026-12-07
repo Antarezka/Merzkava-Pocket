@@ -5,6 +5,7 @@ import { ModelKit } from "./art/models.js";
 import { buildZoneWorld } from "./art/zones.js";
 import { buildForestTestWorld, FOREST_ID } from "./art/forest_test.js";
 import { loadMonsterArt } from "./art/monsters.js";
+import { loadLiquid } from "./art/liquid.js";
 import { ROSTER } from "./data/mobs.js";
 import { isHunting } from "./data/areas.js";
 import { npcsOf } from "./data/npcs.js";
@@ -19,6 +20,7 @@ export async function loadGameAssets({ base = "./", looks = ["burgundy8"], onPro
   const sprites = {};
   await Promise.all(names.map(async (n) => { const i = await img(`${art}world/sprites/${n}.png`); if (i) sprites[n] = i; tick("Painting the land"); }));
   const bimgs = {}; await Promise.all(BUILDING_NAMES.map(async (n) => { const i = await img(`${art}buildings/${n}.png`); if (i) bimgs[n] = i; tick("Raising the house"); })); setBuildingImages(bimgs);
+  await loadLiquid(art);   // PixelLab water sheets (ADR-009); a missing sheet only drops that layer
   const kit = new ModelKit(art);
   for (const l of looks) { await kit.load(l); tick("Waking the villagers"); }
   const catalog = await catalogP, world = buildHomeWorld(sprites), cache = new Map([["home", world]]);
