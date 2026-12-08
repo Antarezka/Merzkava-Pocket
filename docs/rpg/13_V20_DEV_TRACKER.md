@@ -680,6 +680,18 @@ Design note from a discarded experiment (not committed): reflections of props th
 
 Section 19.2 sizes are **floors** for the logical area (not bitmap sizes): official village 192x224, large village 256x256, prefecture seat 320x320, regional city 384x384, large city 512x512, imperial capital 768x768, region 512x512, large wilderness 640-768, special region 1,024-1,536 tile (grid 64 px). Any footprint above 256 tiles on an axis must be split into sectors; no giant canvas or single update loop; profile from 128x160 sectors; no empty padding. Current maps are far below the floors (Home 28x42, zones 24x40; `dev_forest` 32x48 is a test map and exempt). Section 19 stays `PROPOSED DESIGN` until the owner approves it per area (Q-41).
 
+### 6.12 Combat System Architecture v1.4 (owner file, 8 Dec 2026 - replaces the old combat formulas)
+
+| ID | Item | Status |
+|---|---|---|
+| V20-CB-V14-01 | Spec stored as `docs/rpg/15_COMBAT_ARCHITECTURE_V1_4.md`; pure formulas in `web/src/game/data/combat14.js` | **Done.** 12 tests reproduce the spec's printed numbers (Capacity table, Overflow 100→101→115→116, Chain table to 17.13×, Deadly ranges, worked example 280.24, Path cycle, timing / cost, shields, healing, status chance, CC diminishing returns). |
+| V20-CB-V14-02 | `statsOf` (7 attributes, derived ATK / DEF / Accuracy / Evasion / HP / Qi / regen / CTR / SDR / CDR, Critical Capacity + live Overflow Allocation, Potential, Piercing) | **Done.** 5 integration tests (`test/combat14-integration.test.js`). |
+| V20-CB-V14-03 | Hit resolution in play: hero skills / basic attack (Physical or Mantra, coefficient split over hits), monster strikes with accuracy vs Evasion, mitigation, Deadly, Miss popup | **Done** in `combat.js` + `data/mobs.js`; browser smoke test (20-monster bench) clean. Not measured on the A51. |
+| V20-CB-V14-04 | Meridian Web re-mapped to the v1.4 stat set (every Path still gives each of the 17 stats once; node ids unchanged) | **Done**, provisional conversions - see Q-44. |
+| V20-CB-V14-05 | Status effects (Stun, Bind, Sleep, Silence, Slow, Weaken, Expose, Disrupt, Fragile, Bleed, Rend, Qi Burn), shields, lifesteal, event recovery | Formulas implemented and tested in `combat14.js`; **not wired into gameplay** (no status data / UI yet). |
+| V20-CB-V14-06 | Path (six-Path cycle) on skills and monsters; Path Power / Resistance from equipment | Engine ready (`pathMultiplier`, `st.pathPower`, `mob.sp.path`); **no skill or monster carries a Path yet** and equipment is not built. |
+| V20-CB-V14-07 | Balance pass for monsters / skills on the new scale | **Open** - Q-44 constants are first-pass values. |
+
 ## 7. Cross-system integration tasks
 
 | Task ID | Integration | Current context and latest condition | Acceptance focus | Status |

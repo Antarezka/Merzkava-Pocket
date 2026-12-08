@@ -9,7 +9,7 @@
 // commands, so this is NOT GPU / raster time), the share of update spent here ("bench AI"), long tasks, heap.  "rest" = interval - update - draw = raster / compositor / DOM / vsync wait.
 // PASS RULE (owner, CLAUDE_CURRENT_TASK D): no 1-second window below 60 fps for the whole run (>= 59.5 to tolerate timer rounding).  Any miss is a FAIL that needs bottleneck analysis; the limiter
 // (Options > 60/30) is recorded but is never evidence of a pass.
-import { ART, ROSTER, mobHit, heroHit, sizeOf } from "./data/mobs.js";
+import { ART, ROSTER, mobStrike, heroStrike, sizeOf } from "./data/mobs.js";
 import { SKILL } from "./data/skills.js";
 import { makeTg, inTg, drawTg } from "./telegraph.js";
 import { mulberry32 } from "./art/paint.js";
@@ -142,8 +142,9 @@ export class Bench {
   /** the wind-up ended: the blow lands only if the hero is still inside the red area (same rule as Grinder._tgStep) */
   _strike(m) {
     const e = this.e, g = this.g, p = e.player, st = g.st, h = g.hero, z = m.tg, rnd = this._rnd; m.tg = null; m.atkT = Math.max(0.3, 1.7 * (0.85 + rnd() * 0.3) - z.dur); m.swingAt = e.time; this.c0.swings++; const say = (txt, col) => { if (this.fxB >= 1) { this.fxB--; g.fx.push({ x: p.x + (rnd() - 0.5) * 30, y: p.y - 130, t: 0, txt, col }); } };
-    if (!inTg(z, p.x, p.y)) { this.c0.dodged++; say("Dodged", "#bfe3d0"); return; } if (rnd() * 100 < st.evade) { this.c0.dodged++; say("Miss", "#bfe3d0"); return; }
-    const dmg = mobHit(m.sp, m.lv, st.def, rnd); h.hp -= dmg; this.c0.hits++; this.c0.dmg += dmg; e.kick?.(Math.min(6, 2 + 8 * dmg / st.maxHp)); say("-" + dmg, "#ff9a8a");
+    if (!inTg(z, p.x, p.y)) { this.c0.dodged++; say("Dodged", "#bfe3d0"); return; }
+    const r = mobStrike(m, st, {}, rnd); if (!r.hit) { this.c0.dodged++; say("Miss", "#bfe3d0"); return; }
+    const dmg = r.total; h.hp -= dmg; this.c0.hits++; this.c0.dmg += dmg; e.kick?.(Math.min(6, 2 + 8 * dmg / st.maxHp)); say("-" + dmg, "#ff9a8a");
   }
 
   // ------------------------------------------------------------------ the hero: nearest target, basic attack, skill rotation, patrol between waypoints (so camera, culling and occlusion are exercised too)
@@ -152,7 +153,7 @@ export class Bench {
     for (const m of g.mobs) { if (m.born < 0.5) continue; const d = (m.x - p.x) ** 2 + (m.y - p.y) ** 2; if (d < bd) { bd = d; best = m; } } g.target = best; const dist = best ? Math.sqrt(bd) : 1e9;
     g.atkT -= dt; this.gap = Math.max(0, this.gap - dt); for (const k in this.scd) this.scd[k] -= dt; if (best && !p.path.length) p.dir = e.dirFrom(best.x - p.x, best.y - p.y);
     if (this.gap <= 0 && g.mobs.length) this._cast(best, dist);
-    if (best && dist <= c.hit && g.atkT <= 0 && !(g.recover > 0)) { g.atkT = st.speed; const r = heroHit(st, best.sp.tier, rnd); this.c0.basic++; g._hit(best, 1, r.dmg, r.crit); }
+    if (best && dist <= c.hit && g.atkT <= 0 && !(g.recover > 0)) { g.atkT = st.speed; const r = heroStrike(st, best, { channel: g.channel() }, rnd); this.c0.basic++; g._hit(best, r); }
     // patrol: stand and fight for a few seconds, walk to the next waypoint, repeat
     if (this.walk) { if (!p.path.length) { this.walk = false; this.dwell = 4 + rnd() * 3; } }
     else { this.dwell -= dt; if (this.dwell <= 0 && this.wps.length) { this.wi = (this.wi + 1) % this.wps.length; const [wc, wr] = this.wps[this.wi], path = e.findPath(p.x, p.y, wc, wr); if (path && path.length) { p.path = path; this.walk = true; } else this.dwell = 2; } }

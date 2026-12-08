@@ -4,7 +4,7 @@
 //   which opens Guanghuan Initiate at Lv 2.  Slots 2-9 open at the previous realm cap, and only if the preceding slot is occupied; absorbing an Origin into the new slot = the breakthrough.
 // State lives in eco.state.flags.cult:
 //   { passed, innate, proof, slots[9] (index = slot - 1), pending, absorb, sat, autoEat, pity }
-const ATTR_IDS = ["str", "dex", "agi", "vit", "end", "lck"];
+const ATTR_IDS = ["str", "nei", "agi", "dex", "vit", "end", "lck"];
 const r2 = (n) => Math.round(n * 100) / 100;
 
 // ---------------------------------------------------------------- realms (level gates)
@@ -103,7 +103,7 @@ export const partOf = (grade) => ORIGIN_PARTS[Math.max(1, Math.min(9, grade)) - 
 const GRADE_FX = { pct: [2, 3.4, 5.2, 7.6, 10.5, 14, 18, 24, 32], flat: [1, 1.6, 2.4, 3.4, 4.6, 6, 7.6, 10, 13] };   // strength of what an Origin of that grade lends the Guanghuan
 export const BEAST_CATS = { ordinary: "Ordinary Beast", origin: "Origin Beast", supreme: "Supreme Beast", demonic: "Demonic Beast", heavenly: "Heavenly Beast" };
 export const BEAST_TRAITS = [["rare", "Rare / Unique", 0.06], ["mutated", "Mutated", 0.04], ["corrupted", "Corrupted", 0.03]];     // traits - never extra categories
-const KIND = { beast: ["Fang", "cdm", "Critical Damage"], spirit: ["Veil", "ctr", "Chant Time Reduction"], golem: ["Bulwark", "hpr", "HP Regeneration"], critter: ["Dart", "srr", "Skill Recovery Reduction"], slime: ["Bloom", "qir", "Qi Regeneration"] };
+const KIND = { beast: ["Fang", "cdm", "Critical Damage"], spirit: ["Veil", "ctr", "Chant Time Reduction"], golem: ["Bulwark", "rgp", "Regen Potential"], critter: ["Dart", "sdr", "Skill Delay Reduction"], slime: ["Bloom", "nei", "Nei (Internal Force)"] };
 const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
 /** which monsters can be an Origin Beast at all: every sub boss / boss, plus beast- and wisp-kind mobs */
 export function originEligible(sp, art) { return sp.tier !== "mob" || art?.[sp.art]?.kind === "beast" || art?.[sp.art]?.kind === "spirit"; }

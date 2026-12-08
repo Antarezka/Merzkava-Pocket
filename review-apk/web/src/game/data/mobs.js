@@ -97,6 +97,7 @@ export const TIER_SCALE = { mob: 1, sub: 1.45, boss: 1.95 };
 export const sizeOf = (sp) => (ART[sp.art]?.h || 90) * TIER_SCALE[sp.tier];
 
 import { statsOf, LEVEL_CAP, heroRec } from "./progression.js";
+import * as C from "./combat14.js";
 import { gateOf, setExpBar } from "./realms.js";
 
 // ---------------------------------------------------------------- hero progression
@@ -115,8 +116,11 @@ export function addExp(eco, amount) {
 // ---------------------------------------------------------------- mob maths
 const TIER_HP = { mob: 1, sub: 4.5, boss: 11 }, TIER_ATK = { mob: 1, sub: 1.5, boss: 2.1 }, TIER_EXP = { mob: 1, sub: 5, boss: 14 }, TIER_COIN = { mob: 1, sub: 6, boss: 16 };
 export const TIER_SIZE = { mob: 58, sub: 88, boss: 124 }, TIER_RESPAWN = { mob: 4, sub: 40, boss: 110 }, TIER_COUNT = { mob: 6, sub: 1, boss: 1 };
-export const mobHp = (lv, tier) => Math.round((14 + 7.5 * lv + 0.19 * lv * lv) * TIER_HP[tier]);
-export const mobDmg = (lv, tier) => (2 + 1.1 * lv) * TIER_ATK[tier];
+/** PROVISIONAL (Q-44): the v1.4 formulas give the Lv-1 hero (all stats 9) about 2.4x the old ATK and 6.4x the old Max HP, so mob HP / damage are scaled by the same factors to keep the opening fights where they were.
+ *  The spec states no mob stat curves - these curves (and mobProfile below) are mine and are meant to be re-tuned in a balance pass. */
+export const MOB_BAL = { hp: 2.4, atk: 6.4 };
+export const mobHp = (lv, tier) => Math.round((14 + 7.5 * lv + 0.19 * lv * lv) * TIER_HP[tier] * MOB_BAL.hp);
+export const mobDmg = (lv, tier) => (2 + 1.1 * lv) * TIER_ATK[tier] * MOB_BAL.atk;
 export function rollLevel(sp, rnd = Math.random) { return sp.lv[0] + Math.floor(rnd() * (sp.lv[1] - sp.lv[0] + 1)); }
 export function rewards(sp, mobLv, heroLv, catalog, rnd = Math.random, luck = 1) {
   const diff = Math.max(0.2, Math.min(1.8, 1 + 0.12 * (mobLv - heroLv)));
@@ -131,11 +135,21 @@ export function rewards(sp, mobLv, heroLv, catalog, rnd = Math.random, luck = 1)
   });
   return { exp, xc, items };
 }
-/** one swing by the hero: { dmg, crit }.  st = statsOf(eco) (with temporary buffs) */
-/** Consistent Damage steadies and lifts NON-crit hits; a Luck-driven share of crits become Deadly (+50% on top of the crit multiplier) */
-export function heroHit(st, mobTier, rnd = Math.random) {
-  const crit = rnd() * 100 < st.crit, deadly = crit && rnd() * 100 < st.deadly, spread = 0.15 * (1 - Math.min(0.8, st.consDmg * 0.012));
-  const d = st.atk * (1 - spread + rnd() * 2 * spread) * (mobTier === "boss" ? 0.9 : 1) * (crit ? (st.critDmg / 100) * (deadly ? 1.5 : 1) : 1 + st.consDmg / 100);
-  return { dmg: Math.max(1, Math.round(d)), crit, deadly };
+/** combat profile of one monster (v1.4 needs Accuracy / Evasion / DEF / channel / rank / Defense Path per entity; the spec leaves the numbers to the data): spirits strike with Mantra and are
+ *  hard to hurt with it; golems are Physical-armoured; tier -> Target Rank Factor: mob = Standard (1.0), sub = Elite (0.5), boss = Boss (0.2).  sp.path (a Path id) is the monster's Defense Path / attack Path when set. */
+export function mobProfile(sp, lv) {
+  const kind = ART[sp.art]?.kind, spirit = kind === "spirit", golem = kind === "golem", d = 4 + 3 * lv;
+  return { lv, channel: spirit ? "mantra" : "physical", rank: sp.tier === "boss" ? "boss" : sp.tier === "sub" ? "elite" : "mob", atk: mobDmg(lv, sp.tier), physDef: d * (spirit ? 0.6 : golem ? 1.4 : 1), mantraDef: d * (spirit ? 1.4 : golem ? 0.6 : 0.7),
+    accuracy: 12 + 1.6 * lv, evasion: 6 + lv, path: sp.path || null, deadlyImmune: !!sp.deadlyImmune };
 }
-export const mobHit = (sp, mobLv, def, rnd = Math.random) => Math.max(1, Math.round(mobDmg(mobLv, sp.tier) * (0.85 + rnd() * 0.3) - def));
+/** one hero hit on monster m (combat14.resolveHit).  hit = { channel, coef, flat, path, takenMod, canCrit, canDeadly, guaranteed, src } - defaults: Physical, coefficient 1, can crit, can Deadly.
+ *  Returns { hit, crit, normal, deadly, total } - hit:false is a miss. */
+export function heroStrike(st, m, hit = {}, rnd = Math.random) {
+  const pf = (m.pf ||= mobProfile(m.sp, m.lv)), tgt = { maxHp: m.max ?? mobHp(m.lv, m.sp.tier), evasion: pf.evasion, def: { physical: pf.physDef, mantra: pf.mantraDef }, defPotMult: 1, defMod: 0, shred: 0, takenMod: hit.takenMod || 0, path: pf.path, res: {}, rank: pf.rank, deadlyImmune: pf.deadlyImmune };
+  return C.resolveHit(st.atkProfile, { channel: "physical", coef: 1, canDeadly: true, ...hit }, tgt, rnd);
+}
+/** one monster hit on the hero (the telegraph / dodge geometry is decided by the caller; this is the accuracy roll + damage).  o = { outgoing (pp, e.g. +35 provoked), defMod (pp, e.g. -Pressure defence down) } */
+export function mobStrike(m, st, o = {}, rnd = Math.random) {
+  const pf = (m.pf ||= mobProfile(m.sp, m.lv)), atk = { accuracy: pf.accuracy, channelAtk: { physical: pf.channel === "physical" ? pf.atk : 0, mantra: pf.channel === "mantra" ? pf.atk : 0 }, outgoing: { global: o.outgoing || 0 }, damagePotMult: 1, critEff: 0, critDamage: 100, piercing: 0, power: {} };
+  return C.resolveHit(atk, { channel: pf.channel, coef: 1, canCrit: false, canDeadly: false, path: pf.path }, { ...st.defProfile, defMod: st.defProfile.defMod + (o.defMod || 0) }, rnd);
+}

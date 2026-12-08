@@ -1,9 +1,10 @@
 // Auto-Grind: the hero hunts the chosen mob species on its own (seek -> fight -> loot -> next), rests when hurt and stops when it keeps losing.
 // Pure game logic + small canvas drawing; economy rules (items, wallet) go through GameEconomy, numbers live in data/mobs.js.
-import { ART, ROSTER, speciesById, rollLevel, mobHp, rewards, heroHit, mobHit, getHero, addExp, sizeOf, TIER_SIZE, TIER_RESPAWN, TIER_COUNT } from "./data/mobs.js";
+import { ART, ROSTER, speciesById, rollLevel, mobHp, rewards, heroStrike, mobStrike, getHero, addExp, sizeOf, TIER_SIZE, TIER_RESPAWN, TIER_COUNT } from "./data/mobs.js";
 import { statsOf, pointsOf, NODE_COST } from "./data/progression.js";
 import { offerExtraction, resolveExtraction, elementOf, gateOf, cult } from "./data/realms.js";
-import { SKILL, CLASS, skillRec, usable, ownsClass, rollBooks, addBooks, qiCost } from "./data/skills.js";
+import { SKILL, CLASS, skillRec, usable, ownsClass, rollBooks, addBooks, qiCost, activeClass } from "./data/skills.js";
+import { finalCast, finalCooldown, finalDelay, finalQiCost, finalHealing, healingReceived } from "./data/combat14.js";
 import { buildRig, drawMob } from "./art/mobs.js";
 import { drawMonster, monsterSprite, monsterShadow, topOf } from "./art/monsters.js";
 import { zoneById, AREA_NAMES, isHunting } from "./data/areas.js";
@@ -144,7 +145,7 @@ export class Grinder {
     for (const f of this.fx) f.t += dt; this.fx = this.fx.filter((f) => f.t < 1.1);
     const T = this.e.time, p = this.e.player, h = this.hero, st = this.st;
     for (const k in this.cd) this.cd[k] = Math.max(0, this.cd[k] - dt); this.recover = Math.max(0, (this.recover || 0) - dt); h.qi = Math.min(st.qiCap, (h.qi ?? st.qiCap) + st.qiRegen * dt);   // Qi regenerates all the time; recovery = the pause after a skill this.buffs = this.buffs.filter((b) => b.until > T);
-    if (st.regen > 0) h.hp = Math.min(st.maxHp, h.hp + st.maxHp * st.regen / 100 * dt); for (const b of this.buffs) if (b.regen) h.hp = Math.min(st.maxHp, h.hp + st.maxHp * b.regen / 100 * dt);
+    if (st.hpRegen > 0) h.hp = Math.min(st.maxHp, h.hp + st.hpRegen * dt); for (const b of this.buffs) if (b.regen) h.hp = Math.min(st.maxHp, h.hp + st.maxHp * b.regen / 100 * dt);
     p.lunge = Math.max(0, (p.lunge || 0) - dt * 5); this.dashCd = Math.max(0, (this.dashCd || 0) - dt);
     if (this.dashTw) { const d = this.dashTw; d.t += dt; const k = Math.min(1, d.t / d.dur), q = 1 - (1 - k) * (1 - k); p.x = d.x0 + (d.x1 - d.x0) * q; p.y = d.y0 + (d.y1 - d.y0) * q; p.path = []; p.moving = false; if (k >= 1) this.dashTw = null; }
     this._prsTick(dt);
@@ -178,7 +179,7 @@ export class Grinder {
     this._foePressure(m);
     if (this.chant) { this.chant.t += dt; if (this.chant.t >= this.chant.dur) { const id = this.chant.id; this.chant = null; this._fire(id); if (m.hp <= 0 || !this.mobs.includes(m)) return; } }
     else if (skillRec(this.eco).auto && !(this.recover > 0) && this._autoCast(m, st)) { if (m.hp <= 0 || !this.mobs.includes(m)) return; }
-    if (this.atkT <= 0 && !this.chant && !(this.recover > 0)) { this.atkT = st.speed; const r = heroHit(st, m.sp.tier); this.tapHook?.(); if (this._hit(m, 1, r.dmg, r.crit)) return; }
+    if (this.atkT <= 0 && !this.chant && !(this.recover > 0)) { this.atkT = st.speed; const r = this._strike(m, { channel: this.channel() }); this.tapHook?.(); if (this._hit(m, r)) return; }
     if (this._tgStep(m, dt, true)) return;   // wind-up -> the blow (red hit area, telegraph.js)
   }
   /** respawn queue + idle wandering + death clean-up: runs with Auto on AND off (the population is independent of Auto) */
@@ -208,16 +209,22 @@ export class Grinder {
     if (!m.tg) return false; m.tg.t += dt; if (m.tg.t < m.tg.dur) return false;
     const z = m.tg; m.tg = null; m.atkT = Math.max(0.3, MOB_SWING * (m.prov > 0 ? 0.8 : 1) - z.dur); m.swingAt = this.e.time;
     if (!inTg(z, p.x, p.y)) { this.fx.push({ x: p.x, y: p.y - 130, t: 0, txt: "Dodged", col: "#bfe3d0" }); return false; }
-    if (Math.random() * 100 < st.evade) { this.fx.push({ x: p.x, y: p.y - 130, t: 0, txt: "Miss", col: "#bfe3d0" }); return false; }
-    const dmg = Math.round(mobHit(m.sp, m.lv, st.def * (this.heroDd > 0 ? 1 - PRS.foe.defDown : 1)) * (m.prov > 0 ? 1.35 : 1)); h.hp -= dmg; this.e.kick?.(Math.min(6, 2 + 8 * dmg / st.maxHp)); this.fx.push({ x: p.x, y: p.y - 130, t: 0, txt: "-" + dmg, col: "#ff9a8a" });
+    const r = mobStrike(m, st, { outgoing: m.prov > 0 ? 35 : 0, defMod: this.heroDd > 0 ? -PRS.foe.defDown * 100 : 0 });
+    if (!r.hit) { this.fx.push({ x: p.x, y: p.y - 130, t: 0, txt: "Miss", col: "#bfe3d0" }); return false; }
+    const dmg = r.total; h.hp -= dmg; this.e.kick?.(Math.min(6, 2 + 8 * dmg / st.maxHp)); this.fx.push({ x: p.x, y: p.y - 130, t: 0, txt: "-" + dmg, col: "#ff9a8a" });
     if (h.hp <= 0) { this._faint(); return true; } return false;
   }
   /** one blow on mob m; returns true when it killed it */
-  _hit(m, k, base, crit, deadly) {
-    const p = this.e.player, dmg = Math.max(1, Math.round(base * k * (m.dd > 0 ? 1 + PRS.defDown : 1))); m.hp -= dmg; m.flash = 1; m.hitAt = this.e.time; m.engT = this.e.time + 3.5; p.lunge = 1;
-    this.fx.push({ x: m.x + (Math.random() - 0.5) * 16, y: m.y - sizeOf(m.sp) * 0.8, t: 0, txt: String(dmg), col: crit ? "#ffd27a" : "#fff4cf", big: !!crit, dk: deadly ? "deadly" : crit ? "crit" : "n" }); this.e.ui.audio?.thud?.(); this.e.kick?.(deadly ? 5 : crit ? 3 : Math.min(2.2, 0.9 + 3 * dmg / (this.st.maxHp + 1)) * (k > 1.6 ? 1.5 : 1));
+  _hit(m, r) {   // r = a combat14 hit result { hit, crit, normal, deadly, total } (data/mobs.js heroStrike)
+    const p = this.e.player; if (!r.hit) { this.fx.push({ x: m.x, y: m.y - sizeOf(m.sp) * 0.8, t: 0, txt: "Miss", col: "#bfe3d0" }); return false; }
+    const dmg = r.total, crit = r.crit, deadly = r.deadly > 0; m.hp -= dmg; m.flash = 1; m.hitAt = this.e.time; m.engT = this.e.time + 3.5; p.lunge = 1;
+    this.fx.push({ x: m.x + (Math.random() - 0.5) * 16, y: m.y - sizeOf(m.sp) * 0.8, t: 0, txt: String(dmg), col: crit ? "#ffd27a" : "#fff4cf", big: !!crit, dk: deadly ? "deadly" : crit ? "crit" : "n" }); this.e.ui.audio?.thud?.(); this.e.kick?.(deadly ? 5 : crit ? 3 : Math.min(2.2, 0.9 + 3 * dmg / (this.st.maxHp + 1)));
     if (m.hp <= 0) { this._kill(m); return true; } return false;
   }
+  /** damage channel of the hero's own attacks (v1.4: Physical or Mantra).  Grimoire users (Saviour Scriptor) strike with Mantra, every other class with Physical; a skill may override with sk.channel */
+  channel(sk) { return sk?.channel || ((sk?.cls && sk.cls !== "basic" ? sk.cls : activeClass(this.eco)?.id) === "scriptor" ? "mantra" : "physical"); }
+  /** one hero hit on m: Pressure's defence-down on the monster is its Damage-Taken modifier (v1.4 6.4) */
+  _strike(m, hit) { return heroStrike(this.st, m, { takenMod: m.dd > 0 ? PRS.defDown * 100 : 0, ...hit }, this.rnd); }
   // ---------------------------------------------------------------- skills (4 quick slots; see data/skills.js)
   // ---------------------------------------------------------------- Pressure (rules + tunables in pressure.js; a screen-space effect, not an aura)
   //   P = Origin power = sum over bound slots of grade x (0.6 + quality / 100)      (one grade-1 Origin ~ 1, a full crown of high-grade Origins ~ 40)
@@ -261,7 +268,7 @@ export class Grinder {
     if (e.busy || this.chant || (this.recover || 0) > 0) return false;
     if (Math.hypot(m.x - p.x, m.y - p.y) > REACH + 14) { this.why = "Move closer to a target first."; return false; }
     if (this.atkT > st.speed * ATK_WEAVE) return false;
-    this.atkT = st.speed; p.dir = e.dirFrom(m.x - p.x, m.y - p.y); const r = heroHit(st, m.sp.tier); this.tapHook?.(); this._hit(m, 1, r.dmg, r.crit); this._emit(); return true;
+    this.atkT = st.speed; p.dir = e.dirFrom(m.x - p.x, m.y - p.y); const r = this._strike(m, { channel: this.channel() }); this.tapHook?.(); this._hit(m, r); this._emit(); return true;
   }
   /** Target-based dash (owner paste 23/11: three inputs, ONE rule set). kind: "approach" (toward the target) | "retreat" (away from it) | "to" (manual: the double-tapped "+" point).
    *  The input only chooses the target / destination; cooldown, Qi, HP, range, walkability and "busy" checks below are shared by all three and are never bypassed.
@@ -343,22 +350,23 @@ export class Grinder {
     if (sk.type === "heal" && h.hp >= st.maxHp) { this.why = "HP is already full."; return false; }
     if (sk.type === "hit") { const m = this.target; if (!this.on || !m || !this.mobs.includes(m) || Math.hypot(m.x - p.x, m.y - p.y) > REACH + 14) { this.why = this.on ? "Move closer to a target first." : "Start Auto-grind first."; return false; } }
     if (sk.type === "aoe" && !(this.on && this.mobs.some((o) => Math.hypot(o.x - p.x, o.y - p.y) <= sk.radius + 20))) { this.why = this.on ? "No enemy in range." : "Start Auto-grind first."; return false; }
-    if ((this.recover || 0) > 0) { this.why = "Recovering…"; return false; } const cost = Math.ceil(qiCost(sk) * st.qiCostMul); if ((h.qi ?? st.qiCap) + 1e-9 < cost) { this.why = `Not enough Qi (${cost}).`; return false; } h.qi = (h.qi ?? st.qiCap) - cost;
-    const dur = sk.chant * (1 - st.chantRed / 100); p.path = []; p.moving = false;
+    if ((this.recover || 0) > 0) { this.why = "Recovering…"; return false; } const cost = finalQiCost(qiCost(sk), st.qiEff); if ((h.qi ?? st.qiCap) + 1e-9 < cost) { this.why = `Not enough Qi (${cost}).`; return false; } h.qi = (h.qi ?? st.qiCap) - cost;
+    const dur = finalCast(sk.chant, st.ctr); p.path = []; p.moving = false;
     if (dur < 0.15) this._fire(id); else { this.chant = { id, t: 0, dur }; this.fx.push({ ring: true, x: p.x, y: p.y, t: 0, col: sk.col, small: true }); }
     this._emit(); return true;
   }
   _fire(id) {
-    const e = this.e, p = e.player, h = this.hero, st = this.st, sk = SKILL[id], sc = 1 + st.skillPct / 100; if (!sk) return;
-    this.cd[id] = this.cdMax[id] = sk.cd * (1 - st.cdRed / 100); this.recover = 0.55 * (1 - st.recovRed / 100); this.atkT = Math.max(this.atkT, 0.35);
-    if (sk.type === "heal") { const n = Math.round(st.maxHp * sk.heal); h.hp = Math.min(st.maxHp, h.hp + n); if (sk.regen) this.buffs.push({ id, regen: sk.regen, until: e.time + 10 }); this.fx.push({ x: p.x, y: p.y - 150, t: 0, txt: "+" + n, col: "#9be5a8" }, { kind: "heal", x: p.x, y: p.y, t: 0, col: sk.col }); e.ui.audio?.ok?.(); }
+    const e = this.e, p = e.player, h = this.hero, st = this.st, sk = SKILL[id]; if (!sk) return;
+    this.cd[id] = this.cdMax[id] = finalCooldown(sk.cd, st.cdr); this.recover = finalDelay(0.55, st.sdr); this.atkT = Math.max(this.atkT, 0.35);
+    if (sk.type === "heal") { const n = Math.floor(Math.min(st.maxHp - h.hp, finalHealing({ base: st.maxHp * sk.heal, healingPower: st.healingPower, received: healingReceived() }))); h.hp = Math.min(st.maxHp, h.hp + n); if (sk.regen) this.buffs.push({ id, regen: sk.regen, until: e.time + 10 }); this.fx.push({ x: p.x, y: p.y - 150, t: 0, txt: "+" + n, col: "#9be5a8" }, { kind: "heal", x: p.x, y: p.y, t: 0, col: sk.col }); e.ui.audio?.ok?.(); }
     else if (sk.type === "buff") { this.buffs = this.buffs.filter((b) => b.id !== id); this.buffs.push({ id, atk: sk.buff.atk, def: sk.buff.def, until: e.time + sk.buff.dur, col: sk.col }); this.fx.push({ kind: sk.fx, x: p.x, y: p.y, t: 0, col: sk.col }, { x: p.x, y: p.y - 150, t: 0, txt: sk.name, col: "#f2d889", wide: true }); e.ui.audio?.ok?.(); }
     else if (sk.type === "hit") {
       const m = this.target; if (!m || !this.mobs.includes(m)) return; this.fx.push({ kind: sk.fx, x: m.x, y: m.y, px: p.x, py: p.y, t: 0, col: sk.col });
-      for (let i = 0; i < sk.hits && this.mobs.includes(m); i++) { const r = heroHit(st, m.sp.tier, this.rnd); this._hit(m, sk.mult * sc, r.dmg, r.crit || i === sk.hits - 1, r.deadly); }
+      const w = sk.weights || Array(sk.hits).fill(1 / sk.hits), tot = sk.coef ?? sk.mult * sk.hits;   // coefficient = TOTAL over the hits, split by the hit weights (v1.4 11.4); a skill authored as mult-per-hit keeps its damage
+      for (let i = 0; i < sk.hits && this.mobs.includes(m); i++) this._hit(m, this._strike(m, { channel: this.channel(sk), coef: tot * w[i], path: sk.path || null }));
     } else if (sk.type === "aoe") {
       this.fx.push({ kind: sk.fx, x: p.x, y: p.y, t: 0, col: sk.col, R: sk.radius });
-      for (const o of [...this.mobs]) { if (Math.hypot(o.x - p.x, o.y - p.y) > sk.radius + 20) continue; const r = heroHit(st, o.sp.tier, this.rnd); this._hit(o, sk.mult * sc, r.dmg, r.crit, r.deadly); }
+      for (const o of [...this.mobs]) { if (Math.hypot(o.x - p.x, o.y - p.y) > sk.radius + 20) continue; this._hit(o, this._strike(o, { channel: this.channel(sk), coef: sk.coef ?? sk.mult, path: sk.path || null })); }
     }
     e.ui.audio?.thud?.(); this._emit();
   }

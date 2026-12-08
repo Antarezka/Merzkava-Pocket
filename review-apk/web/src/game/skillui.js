@@ -3,6 +3,7 @@
 import { NODES, NODE, BRANCHES, branchOf, STAT, NODE_COST, LEVEL_CAP, TOTAL_LEVEL_POINTS, pointsOf, isActive, canActivate, activate, canRefund, refund, resetNodes, respecCost, statsOf, powerOf, describeFx, heroRec, SOURCES, ATTRS } from "./data/progression.js";
 import { SKILLS, SKILL, CLASSES, CLASS, SLOT_COUNT, CLASS_COST, SWITCH_COST, FIRST_CLASS_LEVEL, tierLabel, skillRec, classRec, activeClass, ownsClass, isUnlocked, booksOf, costOf, canUnlock, unlock, usable, setSlot, setAuto, skillsOfClass, canAcquireClass, acquireClass, switchClass } from "./data/skills.js";
 import { skillIcon } from "./art/icons.js";
+import { finalCooldown, finalCast } from "./data/combat14.js";
 import { getHero } from "./data/mobs.js";
 import { AREA_NAMES } from "./data/areas.js";
 
@@ -70,14 +71,20 @@ export function installSkillPanels({ api, h, open, close, eco, audio, cat, getEn
       const src = Object.entries(SOURCES).map(([id, f]) => { const s = f(eco), parts = [...describeFx(s)]; return h("div", { class: "gp-card" }, h("h4", null, id[0].toUpperCase() + id.slice(1)), h("p", null, parts.length ? parts.join(" · ") : id === "nodes" ? "No active nodes yet." : "Not implemented yet — reserved slot for this system.")); });
       return [h("div", { class: "gp-card" }, h("h4", null, `Power ${powerOf(st)}`), h("p", null, `Level points ${pt.total} (3 per level, ${TOTAL_LEVEL_POINTS} total at Lv ${LEVEL_CAP}) · spent ${pt.spent} · free ${pt.free}. Levelling up never raises an attribute by itself.`)),
         h("div", { class: "gs-sec" }, "FINAL ATTRIBUTES"), ...ATTRS.map((a) => row(STAT[a][0], fx2(st.attrs[a]), STAT[a][2])),
-        h("div", { class: "gs-sec" }, "COMBAT"), row("Max HP", st.maxHp), row("ATK", fx2(st.atk)), row("DEF", fx2(st.def)), row("Swing", `${st.speed.toFixed(2)}s`), row("Crit", `${fx2(st.crit)}% · ×${fx2(st.critDmg / 100)}`), row("Evade", `${fx2(st.evade)}%`), row("Chant Time Reduction", `${fx2(st.cdr)}%`), row("Skill damage", `+${fx2(st.skillPct)}%`), row("HP regen", `${fx2(st.regen)}%/s`), row("EXP gain", `+${fx2(st.expPct)}%`), row("Loot & book luck", `+${fx2(st.dropPct)}%`),
+        h("div", { class: "gs-sec" }, "RESOURCES"), row("Max HP", st.maxHp, "100 + 18·VIT + 6·END + 2·Lv"), row("Max Qi", st.qiCap, "100 + 12·END + 4·DEX + Lv"), row("HP regen", `${fx2(st.hpRegen)}/s`), row("Qi regen", `${fx2(st.qiRegen)}/s`), row("Healing power", `${fx2(st.healingPower)}%`),
+        h("div", { class: "gs-sec" }, "OFFENCE"), row("Physical ATK", fx2(st.physAtk)), row("Mantra ATK", fx2(st.mantraAtk)), row("Accuracy", fx2(st.accuracy)), row("Piercing", `${fx2(st.piercing)}%`), row("Damage Potential", `×${fx2(st.damagePotMult)}`),
+        row("Critical rate", `${fx2(st.critRate)}%`, `Capacity at Lv ${st.L}: ${fx2(st.crit.cap)}%`), row("Critical damage", `${fx2(st.critDamage)}%`), row("Critical Chain", `${fx2(st.critChain)} → ×${fx2(st.critMult)} per crit`), row("Deadly chance", "0.05% per crit"),
+        ...(st.crit.overflow > 0 ? [row("Critical overflow", `+${fx2(st.crit.perAttr)} to each attribute`, `${fx2(st.crit.overflow)}% over Capacity — returned as Capacity grows`)] : []),
+        h("div", { class: "gs-sec" }, "DEFENCE"), row("Physical DEF", fx2(st.physDef)), row("Mantra DEF", fx2(st.mantraDef)), row("Defense Potential", `×${fx2(st.defensePotMult)}`), row("Evasion", fx2(st.evasion)), row("Status accuracy / resistance", `${fx2(st.statusAcc)} / ${fx2(st.statusRes)}`),
+        h("div", { class: "gs-sec" }, "TIMING & COST"), row("Swing", `${st.speed.toFixed(2)}s`), row("Cast Time Reduction", `${fx2(st.ctr)}%`), row("Skill Delay Reduction", `${fx2(st.sdr)}%`), row("Cooldown Reduction", `${fx2(st.cdr)}%`), row("Qi Efficiency", `${fx2(st.qiEff)}%`),
+        h("div", { class: "gs-sec" }, "OTHER"), row("EXP gain", `+${fx2(st.expPct)}%`), row("Loot & book luck", `+${fx2(st.dropPct)}%`),
         h("div", { class: "gs-sec" }, "WHERE IT COMES FROM"), ...src, h("p", { class: "gc-note" }, "Final stat = combined base stats + modifiers from every source. Percent modifiers (cultivation bonuses and penalties) are applied on top of the flat totals.")];
     }
   };
 
   // ======================================================================= SKILLS: Skill Library (everything unlocked, equip into the 4 slots) + class Skill Book (ACTIVE class only)
   let slotSel = 0, bookSel = null; const ic = (sk, n = 44) => h("span", { class: "sk-wrap", html: skillIcon(sk, n) });
-  const typeText = (sk, st) => sk.type === "heal" ? `Heals ${Math.round(sk.heal * 100)}% HP` : sk.type === "buff" ? Object.entries(sk.buff).filter(([k]) => k !== "dur").map(([k, v]) => `+${Math.round(v * 100)}% ${k.toUpperCase()}`).join(" ") + ` · ${sk.buff.dur}s` : `${sk.hits > 1 ? sk.hits + " × " : ""}${fx2(sk.mult * (1 + st.skillPct / 100))}× ATK${sk.type === "aoe" ? " · area" : ""}`;
+  const typeText = (sk, st) => sk.type === "heal" ? `Heals ${Math.round(sk.heal * 100)}% HP` : sk.type === "buff" ? Object.entries(sk.buff).filter(([k]) => k !== "dur").map(([k, v]) => `+${Math.round(v * 100)}% ${k.toUpperCase()}`).join(" ") + ` · ${sk.buff.dur}s` : `${sk.hits > 1 ? sk.hits + " × " : ""}${fx2(sk.mult)}× ${(sk.channel || (sk.cls === "scriptor" ? "mantra" : "physical")) === "mantra" ? "Mantra" : "Physical"} ATK${sk.type === "aoe" ? " · area" : ""}`;
   api.openSkills = (tab0) => {
     const tabs = () => [["library", "Skill Library"], ...(activeClass(eco) ? [["book", "Class Skill Tree"]] : [])];
     open("SKILLS", { sub: "", tabs: tabs(), initial: tab0 === "book" && activeClass(eco) ? "book" : "library", render(tab, redraw, subEl) {
@@ -87,7 +94,7 @@ export function installSkillPanels({ api, h, open, close, eco, audio, cat, getEn
       const mode = h("div", { class: "sb-mode" }, h("span", null, h("b", null, r.auto ? "Auto skills" : "Manual skills"), h("small", null, r.auto ? "Slots fire on their own while Auto is on." : "Slots only fire when you tap them.")), h("button", { class: "gm-btn sm", onclick: () => { audio.tap(); setAuto(eco, !r.auto); redraw(); } }, r.auto ? "MANUAL" : "AUTO"));
       const known = SKILLS.filter((s) => r.owned[s.id]);
       const list = known.map((sk) => { const eq = r.slots.indexOf(sk.id), u = usable(eco, sk.id);
-        return h("div", { class: "sb-row" + (u.ok ? "" : " dim") }, ic(sk), h("div", { class: "sb-info" }, h("b", null, sk.name, sk.ult ? h("em", { class: "sb-ult" }, "ULTIMATE") : null), h("small", null, `${typeText(sk, st)} · ${fx2(sk.cd * (1 - (st.cdRed || 0) / 100))}s cd${sk.chant > 0 ? ` · ${fx2(sk.chant * (1 - (st.chantRed || 0) / 100))}s chant` : ""}`), !u.ok ? h("small", { class: "mt-why" }, u.why) : null),
+        return h("div", { class: "sb-row" + (u.ok ? "" : " dim") }, ic(sk), h("div", { class: "sb-info" }, h("b", null, sk.name, sk.ult ? h("em", { class: "sb-ult" }, "ULTIMATE") : null), h("small", null, `${typeText(sk, st)} · ${fx2(finalCooldown(sk.cd, st.cdr))}s cd${sk.chant > 0 ? ` · ${fx2(finalCast(sk.chant, st.ctr))}s chant` : ""}`), !u.ok ? h("small", { class: "mt-why" }, u.why) : null),
           eq === slotSel ? h("button", { class: "gm-btn sm ghost", onclick: () => { audio.tap(); setSlot(eco, slotSel, null); redraw(); } }, `SLOT ${slotSel + 1} ✕`) : h("button", { class: "gm-btn sm", onclick: () => { audio.tap(); setSlot(eco, slotSel, sk.id); redraw(); } }, eq >= 0 ? `→ ${slotSel + 1}` : `EQUIP ${slotSel + 1}`)); });
       return [slots, mode, ...list, h("p", { class: "gc-note" }, cls ? "Everything you unlock stays here and can be equipped whatever class is active. Ultimates only work while their own class is active." : "You are Unclassed. Reach Lv 9, then find the Class Change NPC in the Village to begin a class and its Skill Book.")];
     } });
