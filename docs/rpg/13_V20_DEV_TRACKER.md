@@ -690,6 +690,7 @@ Section 19.2 sizes are **floors** for the logical area (not bitmap sizes): offic
 | V20-CB-V14-04 | Meridian Web re-mapped to the v1.4 stat set (every Path still gives each of the 17 stats once; node ids unchanged) | **Done**, provisional conversions - see Q-44. |
 | V20-CB-V14-05 | Status effects (Stun, Bind, Sleep, Silence, Slow, Weaken, Expose, Disrupt, Fragile, Bleed, Rend, Qi Burn), shields, lifesteal, event recovery | Formulas implemented and tested in `combat14.js`; **not wired into gameplay** (no status data / UI yet). |
 | V20-CB-V14-06 | Path (six-Path cycle) on skills and monsters; Path Power / Resistance from equipment | Engine ready (`pathMultiplier`, `st.pathPower`, `mob.sp.path`); **no skill or monster carries a Path yet** and equipment is not built. |
+| V20-MIG-MWP-01 | Move the game (game main menu + in-game only) into the MWP repo at `enterGame()`, after the Game Login Gate; then merge to `main` and refresh the documents (owner 9 Dec 12:08-12:09, D-149) | **Blocked on Q-45** - the MWP branch `fix/main-menu-and-login-bgm` (1683e98) is not visible from this session (not in Merzkava-Pocket, merzkava-apk or merzkava-universe). Source of the move: `rpg/wip-v15` @ 68b598a. No MWP repo was touched. |
 | V20-CB-V14-07 | Balance pass for monsters / skills on the new scale | **Open** - Q-44 constants are first-pass values. |
 
 ## 7. Cross-system integration tasks
